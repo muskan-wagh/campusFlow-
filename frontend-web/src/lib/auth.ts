@@ -1,0 +1,188 @@
+export type AuthTokens = {
+  accessToken: string;
+  idToken: string;
+  refreshToken?: string;
+  expiresAt: number; // epoch ms
+};
+
+type CognitoConfig = {
+  region: string;
+  clientId: string;
+};
+
+const TOKEN_KEY = "campusflow.auth.tokens";
+const PENDING_EMAIL_KEY = "campusflow.auth.pendingEmail";
+const PENDING_SESSION_KEY = "campusflow.auth.pendingSession";
+
+export function getCognitoConfig(): CognitoConfig {
+  const region = process.env.NEXT_PUBLIC_COGNITO_REGION || "ap-south-1";
+  const clientId = process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID || "";
+  return { region, clientId };
+}
+
+export function isCognitoConfigured(): boolean {
+  return Boolean(getCognitoConfig().clientId);
+}
+
+function assertConfigured() {
+  const { clientId } = getCognitoConfig();
+  if (!clientId) throw new Error("Cognito client ID is not configured. Set NEXT_PUBLIC_COGNITO_CLIENT_ID.");
+}
+
+async function cognitoRequest<T>(target: string, body: unknown): Promise<T> {
+  const { region } = getCognitoConfig();
+  const res = await fetch(`https://cognito-idp.${region}.amazonaws.com/`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-amz-json-1.1",
+      "X-Amz-Target": `AWSCognitoIdentityProviderService.${target}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const name = (data as { __type?: string }).__type ?? "AuthError";
+    const message = (data as { message?: string }).message ?? "Authentication failed";
+    const err = new Error(message) as Error & { code?: string };
+    err.code = name;
+    throw err;
+  }
+  return data as T;
+}
+
+export async function startEmailOtpSignIn(email: string): Promise<{ session: string; challenge: string }> {
+  assertConfigured();
+  const { clientId } = getCognitoConfig();
+  const normalized = email.trim().toLowerCase();
+
+  // Attempt USER_AUTH EMAIL_OTP. If user is not found, try sign-up then retry (public self-signup => STUDENT by backend policy).
+  try {
+    return await initiateEmailOtp(normalized, clientId);
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? "";
+    if (code.includes("UserNotFound")) {
+      await signUpStudent(normalized, clientId);
+      return await initiateEmailOtp(normalized, clientId);
+    }
+    throw err;
+  }
+}
+
+async function signUpStudent(email: string, clientId: string): Promise<void> {
+  // SignUp for email-based user. A random password is not used for OTP flow; Cognito may require one.
+  // We generate a strong random password to satisfy pools that require password on sign-up.
+  const randomPassword = `Cf!${crypto.randomUUID()}Aa1`;
+  await cognitoRequest("SignUp", {
+    ClientId: clientId,
+    Username: email,
+    Password: randomPassword,
+    UserAttributes: [{ Name: "email", Value: email }],
+  });
+}
+
+async function initiateEmailOtp(email: string, clientId: string): Promise<{ session: string; challenge: string }> {
+  const data = await cognitoRequest<{
+    Session?: string;
+    ChallengeName?: string;
+    AvailableChallenges?: string[];
+  }>("InitiateAuth", {
+    AuthFlow: "USER_AUTH",
+    ClientId: clientId,
+    AuthParameters: {
+      USERNAME: email,
+      PREFERRED_CHALLENGE: "EMAIL_OTP",
+    },
+  });
+
+  if (!data.Session) throw new Error("No auth session returned. Check Cognito USER_AUTH/EMAIL_OTP configuration.");
+  return { session: data.Session, challenge: data.ChallengeName ?? data.AvailableChallenges?.[0] ?? "EMAIL_OTP" };
+}
+
+export async function confirmEmailOtp(email: string, session: string, code: string): Promise<AuthTokens> {
+  assertConfigured();
+  const { clientId } = getCognitoConfig();
+  const data = await cognitoRequest<{
+    AuthenticationResult?: {
+      AccessToken?: string;
+      IdToken?: string;
+      RefreshToken?: string;
+      ExpiresIn?: number;
+    };
+    Session?: string;
+    ChallengeName?: string;
+  }>("RespondToAuthChallenge", {
+    ClientId: clientId,
+    ChallengeName: "EMAIL_OTP",
+    Session: session,
+    ChallengeResponses: {
+      USERNAME: email.trim().toLowerCase(),
+      EMAIL_OTP_CODE: code.trim(),
+    },
+  });
+
+  const result = data.AuthenticationResult;
+  if (!result?.AccessToken || !result?.IdToken) {
+    throw new Error("OTP verification did not return tokens. Please try again.");
+  }
+
+  const tokens: AuthTokens = {
+    accessToken: result.AccessToken,
+    idToken: result.IdToken,
+    refreshToken: result.RefreshToken,
+    expiresAt: Date.now() + (result.ExpiresIn ?? 3600) * 1000,
+  };
+  storeTokens(tokens);
+  clearPendingAuth();
+  return tokens;
+}
+
+export function storeTokens(tokens: AuthTokens) {
+  localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+}
+export function getTokens(): AuthTokens | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem(TOKEN_KEY);
+  if (!raw) return null;
+  try { return JSON.parse(raw) as AuthTokens; } catch { return null; }
+}
+export function clearTokens() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(TOKEN_KEY);
+}
+export function getAccessToken(): string | null {
+  return getTokens()?.accessToken ?? null;
+}
+
+export function storePendingAuth(email: string, session: string) {
+  sessionStorage.setItem(PENDING_EMAIL_KEY, email.trim().toLowerCase());
+  sessionStorage.setItem(PENDING_SESSION_KEY, session);
+}
+export function getPendingAuth(): { email: string; session: string } | null {
+  if (typeof window === "undefined") return null;
+  const email = sessionStorage.getItem(PENDING_EMAIL_KEY);
+  const session = sessionStorage.getItem(PENDING_SESSION_KEY);
+  if (!email || !session) return null;
+  return { email, session };
+}
+export function clearPendingAuth() {
+  if (typeof window === "undefined") return;
+  sessionStorage.removeItem(PENDING_EMAIL_KEY);
+  sessionStorage.removeItem(PENDING_SESSION_KEY);
+}
+
+export function signOut() {
+  clearTokens();
+  clearPendingAuth();
+}
+
+export function friendlyAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code ?? "";
+  const message = err instanceof Error ? err.message : "Something went wrong";
+  if (code.includes("CodeMismatch")) return "The code you entered is incorrect. Please try again.";
+  if (code.includes("ExpiredCode") || code.includes("SessionExpired")) return "The code has expired. Please request a new one.";
+  if (code.includes("NotAuthorized")) return "Sign-in was not authorized. Please try again.";
+  if (code.includes("TooManyRequests") || code.includes("LimitExceeded")) return "Too many attempts. Please wait a moment and try again.";
+  if (code.includes("UserNotFound")) return "No account found for this email.";
+  if (code.includes("InvalidParameter")) return "Invalid input. Please check your email and try again.";
+  return message;
+}

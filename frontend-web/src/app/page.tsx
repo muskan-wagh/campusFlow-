@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
@@ -7,13 +9,20 @@ export default function Home() {
         </p>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">CampusFlow</h1>
         <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-600">
-          Web application skeleton (Next.js App Router). Authentication, placement drives,
-          applications, and admin workflows will be implemented in upcoming approved tasks.
+          Sign in with your college email to access placement drives, applications, and role-based dashboards.
         </p>
+        <div className="mt-8 flex gap-3">
+          <Link href="/login" className="rounded-lg bg-slate-900 px-5 py-3 text-sm font-medium text-white">
+            Sign in
+          </Link>
+          <Link href="/dashboard" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-medium text-slate-800">
+            Dashboard
+          </Link>
+        </div>
         <div className="mt-8 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <p className="text-sm font-medium text-slate-800">Task 1.1 status</p>
+          <p className="text-sm font-medium text-slate-800">Authentication</p>
           <p className="mt-1 text-sm text-slate-600">
-            Repo bootstrap complete. No business features implemented yet.
+            Cognito email OTP login (Task 2.x). Configure <code>NEXT_PUBLIC_COGNITO_CLIENT_ID</code> to enable real sign-in.
           </p>
         </div>
       </div>
