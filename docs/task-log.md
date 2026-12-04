@@ -169,3 +169,19 @@ Use this log to record what was done per task.
 - **Tests/build results:** `pnpm --filter frontend-mobile typecheck` pass; workspace lint/test/build pass.
 - **Manual verification:** Requires real Cognito pool/mobile client ID in env and reachable API base URL.
 - **Next task:** Task 3.1 (Student profile domain/API) after Cognito is actually created/configured in AWS.
+
+## 2026-12-05 — Cognito manual config wired (no AWS changes)
+
+- **Task:** Task 2.1 config follow-up (manual Cognito resources already created in Console)
+- **Summary:** Wired local frontend/mobile/backend env files to existing manual Cognito User Pool/app clients (ap-southeast-2) while keeping DynamoDB on ap-south-1. Updated config to support split Cognito/DynamoDB regions and explicit issuer. Updated env examples/docs. Did not commit IDs or secrets. Did not create/modify/deploy/import/delete AWS resources.
+- **Files changed:** `backend/src/lib/config.ts`, `.env.example`, `frontend-web/.env.example`, `frontend-mobile/.env.example`, `infra/sam/README.md`, `infra/sam/template.yaml` (comment only), `docs/auth-design.md`, `docs/task-log.md`
+- **Manual verification:** AWS CLI `campusflow` profile authenticated but lacks Cognito describe permissions; EMAIL_OTP/app-client/group/self-signup settings must be confirmed in Console.
+
+## 2026-12-05 — Task 3.1 Student profile domain/API
+
+- **Task:** Task 3.1 - Student profile domain/API
+- **Summary:** Added student profile DTOs/contracts, validation + completion calculation, profile repository (DynamoDB + in-memory), and authenticated STUDENT-only endpoints: `GET/PUT /v1/students/me/profile`, `GET /v1/students/me/profile/completion`. Wired local server route and SAM function scaffold.
+- **Files changed:** `packages/contracts/src/student-profile.ts`, `packages/contracts/src/index.ts`, `backend/src/repositories/student-profile-repository.ts`, `backend/src/handlers/student-profile.ts`, `backend/src/handlers/student-profile.test.ts`, `backend/src/local.ts`, `infra/sam/template.yaml`, `docs/task-log.md`
+- **Commands run:** `pnpm --filter @campusflow/contracts build`, `pnpm --filter backend build`, `pnpm --filter backend test`, workspace checks (pending in this run)
+- **Tests/build results:** backend tests pass (4 files, 24 tests). Workspace checks to be recorded after run.
+- **Next task:** Task 3.2 (Resume upload S3 presigned) / Task 3.3 web profile UI (after confirming sequence)

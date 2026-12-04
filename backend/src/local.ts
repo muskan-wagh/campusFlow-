@@ -56,6 +56,24 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (url.startsWith("/v1/students/me/profile")) {
+      const rawBody = await readBody(req);
+      const event: ApiGatewayHttpEvent = {
+        headers: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])),
+        body: rawBody || undefined,
+        requestContext: {
+          requestId,
+          stage: "local",
+          http: { method, path: url, sourceIp: req.socket.remoteAddress },
+        },
+      };
+      const { studentProfileHandler } = await import("./handlers/student-profile");
+      const result = await studentProfileHandler(event, { requestId, stage: "local", method, path: url, sourceIp: req.socket.remoteAddress });
+      res.writeHead(result.statusCode, result.headers);
+      res.end(result.body);
+      return;
+    }
+
     res.writeHead(404, { "content-type": "application/json; charset=utf-8", "x-request-id": requestId });
     res.end(JSON.stringify({ error: { code: "NOT_FOUND", message: "Not found", requestId } }));
     logger.warn("request.end", { handler: "local.notFound", requestId, method, path: url, statusCode: 404, durationMs: Date.now() - start });

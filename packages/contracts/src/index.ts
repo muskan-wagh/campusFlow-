@@ -1,5 +1,6 @@
 export type { HealthResponse } from "./health";
 export type { ApiErrorBody, AuthUser, MeResponse, StudentProfileSummary, UpdateMeRequest } from "./auth";
+export type { StudentProfileView, StudentProfileCompletion, UpsertStudentProfileRequest } from "./student-profile";
 
 export { UserRole, ActorRole, USER_ROLES, isUserRole } from "./roles";
 

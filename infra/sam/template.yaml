@@ -251,7 +251,12 @@ Resources:
       TreatMissingData: notBreaching
 
   # ---------------------------------------------------------------------------
-  # Cognito (Task 2.1) - repo-side IaC prep. DO NOT deploy/create without approval.
+  # Cognito (Task 2.1) - repo-side IaC prep / existing manual resources.
+  # IMPORTANT: User Pool and web/mobile app clients were created manually in AWS Console
+  # (Cognito region: ap-southeast-2; DynamoDB remains ap-south-1).
+  # DO NOT deploy/create/import/delete/modify Cognito resources without explicit approval.
+  # Deploying this template as-is would attempt to CREATE new Cognito resources (duplicates) -
+  # avoid until a reviewed import/parameter strategy is approved.
   # NOTE: Email OTP passwordless may require console verification of the chosen
   # auth flow (USER_AUTH / EMAIL_OTP) depending on account/CFN support.
   # ---------------------------------------------------------------------------
@@ -428,6 +433,62 @@ Resources:
       Threshold: 1
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
+
+  StudentProfileFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AppName}-${Stage}-student-profile"
+      CodeUri: ../../backend
+      Handler: src/handlers/student-profile.handler
+      Description: CampusFlow student profile endpoint (GET/PUT /v1/students/me/profile)
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
+          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          AUTH_STORE: dynamodb
+      Events:
+        GetProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /v1/students/me/profile
+        PutProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /v1/students/me/profile
+        GetCompletion:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /v1/students/me/profile/completion
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
+      Tags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/student-profile.ts
 
   Api5xxAlarm:
     Type: AWS::CloudWatch::Alarm
