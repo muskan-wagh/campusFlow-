@@ -2,7 +2,8 @@ export interface AppConfig {
   stage: string;
   serviceName: string;
   tableName: string;
-  region: string;
+  region: string; // DynamoDB/AWS region
+  cognitoRegion: string;
   corsAllowedOrigins: string[];
   cognitoUserPoolId?: string;
   cognitoClientIds: string[];
@@ -17,18 +18,27 @@ function splitCsv(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+function inferRegionFromPoolId(poolId: string | undefined): string | undefined {
+  if (!poolId) return undefined;
+  const m = poolId.match(/^([a-z]{2}-[a-z]+-\d)_/);
+  return m?.[1];
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const region = env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? "ap-south-1";
   const cognitoUserPoolId = env.COGNITO_USER_POOL_ID || undefined;
+  const cognitoRegion =
+    env.COGNITO_REGION || inferRegionFromPoolId(cognitoUserPoolId) || region;
   const cognitoIssuer =
     env.COGNITO_JWT_ISSUER ||
-    (cognitoUserPoolId ? `https://cognito-idp.${region}.amazonaws.com/${cognitoUserPoolId}` : undefined);
+    (cognitoUserPoolId ? `https://cognito-idp.${cognitoRegion}.amazonaws.com/${cognitoUserPoolId}` : undefined);
 
   return {
     stage: env.STAGE ?? env.NODE_ENV ?? "local",
     serviceName: env.SERVICE_NAME ?? "campusflow-api",
     tableName: env.TABLE_NAME ?? "CampusFlow-dev",
     region,
+    cognitoRegion,
     corsAllowedOrigins: splitCsv(env.CORS_ALLOWED_ORIGINS),
     cognitoUserPoolId,
     cognitoClientIds: splitCsv(env.COGNITO_CLIENT_IDS ?? env.COGNITO_USER_POOL_CLIENT_ID),

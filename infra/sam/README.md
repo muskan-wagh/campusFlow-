@@ -51,3 +51,11 @@ The company requires Infrastructure as Code (AWS SAM). The manually created tabl
 4. Run drift detection; make future changes through SAM only.
 
 **Safety:** do not use local `sam sync` to manage this resource before the import plan is reviewed. Changing key schema/table name causes replacement.
+
+## Existing manual Cognito resources (do not create duplicates)
+
+Manual Cognito resources exist (created in AWS Console). **Do not create duplicate Cognito User Pools or app clients. Do not deploy/import/delete/modify Cognito AWS resources without explicit approval.**
+
+- Cognito region: `ap-southeast-2` (separate from DynamoDB region `ap-south-1`).
+- Existing resources: 1 User Pool + 1 Web app client + 1 Mobile app client (IDs configured in local env files; not committed).
+- SAM template contains Cognito resource definitions for IaC reference; deploying as-is would attempt to create new resources. Use a reviewed import/parameter strategy before any deploy.

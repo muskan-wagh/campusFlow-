@@ -75,3 +75,26 @@ Middleware/handler pipeline order:
 - No JWT verification code.
 - No login UI.
 - No session persistence implementation.
+
+## Manual Cognito configuration status (updated)
+
+- Cognito User Pool and web/mobile app clients were created manually in AWS Console.
+- Cognito region: `ap-southeast-2`. DynamoDB remains in `ap-south-1` (existing table). Config must handle this split.
+- Backend uses `AWS_REGION` for DynamoDB/AWS clients and `COGNITO_REGION`/`COGNITO_JWT_ISSUER` for JWT verification.
+- Frontend uses `NEXT_PUBLIC_COGNITO_REGION` / `EXPO_PUBLIC_COGNITO_REGION` for Cognito API calls.
+- Local env files were configured with the existing Cognito IDs (not committed).
+
+### Remaining manual AWS Console checks (no AWS changes made by agent)
+
+The `campusflow` AWS CLI profile is authenticated but lacks Cognito describe permissions, so the agent could not verify pool/client settings via CLI. Confirm in Console:
+
+1. **App clients (web + mobile):** public clients (no secret), `ALLOW_USER_AUTH` and `ALLOW_REFRESH_TOKEN_AUTH` enabled; USER_AUTH email OTP challenge available.
+2. **Email OTP flow:** EMAIL_OTP is enabled as an authentication method/challenge for the user pool/app clients (Essentials/Plus tier as applicable). If sign-in fails with “Auth flow not enabled” / no session, enable Email OTP in Cognito sign-in options.
+3. **Self-registration:** confirm intended setting. Current frontend attempts SignUp when user not found (student self-signup). If self-registration is disabled, STUDENT sign-up must be admin-created or console flow adjusted.
+4. **Groups:** create/confirm `STUDENT`, `TPO`, `RECRUITER` groups. Only admins assign TPO/RECRUITER.
+5. **Email delivery:** verify real OTP email delivery (Cognito default or SES). Check spam/quota.
+6. **Token/app client settings:** prevent user existence errors enabled (recommended), token lifetimes acceptable.
+7. **No duplicate resources:** do not create another User Pool/app clients.
+
+### Known config note
+The frontend sign-up currently generates a random password to satisfy SignUp API requirements when a user does not exist. With true passwordless EMAIL_OTP configuration, confirm whether SignUp requires password in your pool settings; adjust flow if needed.
