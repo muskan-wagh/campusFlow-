@@ -3,6 +3,8 @@ import { logger } from "./logger";
 
 export interface ApiGatewayHttpEvent {
   headers?: Record<string, string | undefined>;
+  body?: string;
+  isBase64Encoded?: boolean;
   requestContext?: {
     requestId?: string;
     stage?: string;
@@ -91,24 +93,64 @@ export function withHttpLogging(
       });
       return result;
     } catch (error) {
-      logger.error("request.error", {
-        handler: handlerName,
-        requestId: context.requestId,
-        durationMs: Date.now() - start,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-        errorMessage: error instanceof Error ? error.message : String(error),
-      });
+      const appErr = asAppError(error);
+      if (appErr.statusCode >= 500) {
+        logger.error("request.error", {
+          handler: handlerName,
+          requestId: context.requestId,
+          durationMs: Date.now() - start,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorMessage: error instanceof Error ? error.message : String(error),
+        });
+      } else {
+        logger.warn("request.rejected", {
+          handler: handlerName,
+          requestId: context.requestId,
+          statusCode: appErr.statusCode,
+          code: appErr.code,
+          durationMs: Date.now() - start,
+        });
+      }
       return jsonResponse(
-        500,
+        appErr.statusCode,
         {
           error: {
-            code: "INTERNAL_ERROR",
-            message: "Internal server error",
+            code: appErr.code,
+            message: appErr.message,
             requestId: context.requestId,
+            ...(appErr.details !== undefined ? { details: appErr.details } : {}),
           },
         },
         context.requestId,
       );
     }
   };
+}
+
+interface AppErrorLike { statusCode: number; code: string; message: string; details?: unknown }
+
+function asAppError(error: unknown): AppErrorLike {
+  if (typeof error === "object" && error !== null && "statusCode" in error && "code" in error) {
+    const e = error as { statusCode?: unknown; code?: unknown; message?: unknown; details?: unknown };
+    if (typeof e.statusCode === "number" && typeof e.code === "string") {
+      return {
+        statusCode: e.statusCode,
+        code: e.code,
+        message: typeof e.message === "string" ? e.message : "Request failed",
+        details: e.details,
+      };
+    }
+  }
+  return { statusCode: 500, code: "INTERNAL_ERROR", message: "Internal server error" };
+}
+
+export function parseJsonBody<T>(event: ApiGatewayHttpEvent): T {
+  if (!event.body) return {} as T;
+  try {
+    const raw = event.isBase64Encoded ? Buffer.from(event.body, "base64").toString("utf8") : event.body;
+    return JSON.parse(raw) as T;
+  } catch {
+    const err = { statusCode: 400, code: "VALIDATION_ERROR", message: "Request body must be valid JSON" };
+    throw err;
+  }
 }

@@ -1,4 +1,5 @@
 export type { HealthResponse } from "./health";
+export type { ApiErrorBody, AuthUser, MeResponse, StudentProfileSummary, UpdateMeRequest } from "./auth";
 
 export { UserRole, ActorRole, USER_ROLES, isUserRole } from "./roles";
 

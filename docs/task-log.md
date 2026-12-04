@@ -132,3 +132,40 @@ Use this log to record what was done per task.
   - `sam deploy` / DynamoDB CloudFormation import **NOT performed** (explicit approval required; existing `CampusFlow-dev` table must be preserved/imported with Retain)
 - **Issues/notes:** AWS CLI/SAM CLI are not installed in this environment, and user explicitly forbade deploy/import without approval. Template is prepared for safe import-first workflow; deploying before import would conflict with existing manual DynamoDB table. No AWS resources were created/modified/deployed.
 - **Next task:** Task 2.1 (Cognito email OTP setup) — requires AWS Console/Cognito configuration and explicit approval for any AWS-side actions; can prepare repo-side auth config/docs/code in parallel where safe.
+
+## 2026-12-05 — Task 2.1 Cognito email OTP setup (repo-side prep; AWS creation pending approval)
+
+- **Task:** Task 2.1 - Cognito email OTP setup
+- **Summary:** Prepared Cognito IaC scaffold in SAM (User Pool, web/mobile app clients with no secret, STUDENT/TPO/RECRUITER groups, outputs for pool/client IDs/issuer). Added env config placeholders for web/mobile/backend. Did **not** deploy/create/modify any AWS Cognito resources.
+- **Files changed:** `infra/sam/template.yaml`, `infra/sam/params/dev.json` (no secret values), `.env.example`, `frontend-web/.env.example`, `frontend-mobile/.env.example`, `docs/task-log.md`
+- **Tests/build results:** Covered by workspace checks in Task 2.2/2.3/2.4 entries.
+- **Manual verification / blocked:** AWS Cognito User Pool creation/configuration and real OTP email delivery verification require explicit AWS approval/action (see report). `campusflow` AWS CLI profile is authenticated locally (identity confirmed without exposing credentials).
+- **Next task:** Task 2.2
+
+## 2026-12-05 — Task 2.2 Backend auth middleware & user provisioning
+
+- **Task:** Task 2.2 - Backend auth middleware & user provisioning
+- **Summary:** Implemented backend JWT verification (Cognito JWKS via `jose`), request auth context, RBAC helpers (role mapping/requireRole/ownership/drive assignment), DynamoDB-backed user repository with deterministic Cognito-sub user IDs, in-memory repo for tests, user provisioning service, and `GET/PATCH /v1/me` Lambda handler. Local server routes `/v1/me` for dev. Added structured auth/config/error helpers.
+- **Files changed:** `backend/package.json`, `backend/src/auth/*`, `backend/src/db/dynamodb.ts`, `backend/src/repositories/user-repository.ts`, `backend/src/services/user-service.ts`, `backend/src/handlers/me.ts`, `backend/src/handlers/me.test.ts`, `backend/src/lib/config.ts`, `backend/src/lib/errors.ts`, `backend/src/lib/http.ts`, `backend/src/local.ts`, `backend/src/index.ts`, `packages/contracts/src/auth.ts`, `packages/contracts/src/index.ts`, `pnpm-lock.yaml`
+- **Commands run:** `pnpm --filter backend build`, `pnpm --filter backend test`, workspace `pnpm typecheck/lint/test/build`
+- **Tests/build results:** Backend tests pass (3 files, 20 tests) including JWT parsing/role mapping, RBAC deny/allow, missing/invalid token 401, auto-provisioning once, PATCH validation. Workspace typecheck/lint/test/build pass.
+- **Manual verification:** Local `/v1/me` requires real Cognito JWT config; unit tests cover handler behavior with injected verifier.
+- **Next task:** Task 2.3
+
+## 2026-12-05 — Task 2.3 Web auth UX (Next.js)
+
+- **Task:** Task 2.3 - Web auth UX (Next.js)
+- **Summary:** Added Cognito email OTP login/verify flow (direct Cognito USER_AUTH EMAIL_OTP calls), session token storage, API client with bearer token + 401 handling, `/login`, `/verify-otp`, `/dashboard` role-aware shell, and home-page sign-in entry. Handles invalid/expired OTP, resend, and logout.
+- **Files changed:** `frontend-web/src/lib/auth.ts`, `frontend-web/src/lib/api.ts`, `frontend-web/src/app/login/page.tsx`, `frontend-web/src/app/verify-otp/page.tsx`, `frontend-web/src/app/dashboard/page.tsx`, `frontend-web/src/app/page.tsx`, `frontend-web/.env.example`
+- **Tests/build results:** `pnpm --filter frontend-web typecheck` pass; workspace lint/test/build pass (Next.js build includes auth routes).
+- **Manual verification:** Requires real Cognito pool/client ID in env and deployed/local backend `/v1/me`.
+- **Next task:** Task 2.4
+
+## 2026-12-05 — Task 2.4 Mobile auth UX (Expo)
+
+- **Task:** Task 2.4 - Mobile auth UX (Expo)
+- **Summary:** Added Expo email OTP login/verify flow using secure token storage (`expo-secure-store`), session restore on launch, `/v1/me` bootstrap, role-aware signed-in shell, logout, and friendly OTP error states.
+- **Files changed:** `frontend-mobile/App.tsx`, `frontend-mobile/src/auth.ts`, `frontend-mobile/src/api.ts`, `frontend-mobile/package.json`, `frontend-mobile/.env.example`, `pnpm-lock.yaml`
+- **Tests/build results:** `pnpm --filter frontend-mobile typecheck` pass; workspace lint/test/build pass.
+- **Manual verification:** Requires real Cognito pool/mobile client ID in env and reachable API base URL.
+- **Next task:** Task 3.1 (Student profile domain/API) after Cognito is actually created/configured in AWS.
