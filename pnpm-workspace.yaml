@@ -5,4 +5,7 @@ packages:
   - "packages/*"
   - "tests"
 
-
+# pnpm v10+ blocks dependency build scripts by default for supply-chain safety.
+# Approve only packages that require postinstall/build scripts.
+onlyBuiltDependencies:
+  - esbuild

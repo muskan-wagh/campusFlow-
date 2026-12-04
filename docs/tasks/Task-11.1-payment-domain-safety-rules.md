@@ -7,6 +7,8 @@
 ## Goal / business purpose
 Implement required Razorpay assessment capability safely without breaking placement flow.
 
+**Mandatory (company requirement):** Razorpay test-mode **success, failure, and refund** flows must all be implemented and demonstrable. The workshop/event payment is optional for students, but the payment feature itself is not optional.
+
 ## User experience impact
 - Students can pay for optional placement workshop/event registration in test mode.
 - Job applications remain free.

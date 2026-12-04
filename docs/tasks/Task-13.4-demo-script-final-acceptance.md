@@ -68,13 +68,17 @@ Demonstrate complete, real CampusFlow product behavior for Cybernetics assessmen
 
 ## Acceptance criteria
 - Every mandatory demo item passes.
+- 1,000+ record CRUD/pagination/search/filter evidence captured.
+- Performance evidence captured (mobile/desktop load <2s, Lighthouse >85).
 
 ## Manual verification checklist
 - [ ] Web end-to-end passes.
 - [ ] Real-time update no refresh.
 - [ ] Mobile offline+sync passes.
-- [ ] Razorpay success/failure/refund passes.
+- [ ] Razorpay success/failure/refund passes (mandatory).
 - [ ] Audit records visible.
+- [ ] 1,000+ record pagination/search/filter demo passes.
+- [ ] Lighthouse/load measurements recorded.
 
 ## Suggested git commit
 ```bash

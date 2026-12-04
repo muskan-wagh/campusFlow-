@@ -17,7 +17,9 @@ Prove the product works as an integrated system.
 1. Backend integration tests: auth/RBAC, eligibility, apply duplicate, status transitions, file access, payments, idempotency.
 2. Web E2E smoke (Playwright/Cypress): TPO create drive -> student apply -> recruiter shortlist -> realtime update.
 3. Mobile E2E/manual checklist: login, browse, apply, offline queue, sync.
-4. Add CI command(s).
+4. Seed **1,000+ realistic records** (students/drives/applications as applicable) and verify CRUD, pagination, searching, and filtering.
+5. Run performance measurements: mobile/desktop load <2s for key screens; Lighthouse >85; capture actual evidence.
+6. Add CI command(s).
 
 ## DB design / access patterns
 - Test data seeded/cleaned.
@@ -48,10 +50,14 @@ Prove the product works as an integrated system.
 
 ## Acceptance criteria
 - Critical flows pass.
+- 1,000+ record pagination/search/filter/CRUD verified.
+- Performance evidence recorded (load <2s, Lighthouse >85).
 
 ## Manual verification checklist
 - [ ] Web E2E passes.
 - [ ] Mobile offline scenario passes.
+- [ ] 1,000+ records seeded; pagination/search/filter verified.
+- [ ] Lighthouse/load measurements recorded.
 
 ## Suggested git commit
 ```bash

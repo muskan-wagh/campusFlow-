@@ -21,11 +21,14 @@ This folder contains **one markdown file per implementation task** for the Campu
 
 ## Global conventions (apply to all tasks)
 
-- **Repo structure (target):** `apps/web`, `apps/mobile`, `services/api`, `packages/shared`, `infra/sam`, `docs/`.
+- **Repo structure (company-mandated):** `frontend-web/`, `frontend-mobile/`, `backend/`, `infra/sam/`, `tests/`, `packages/contracts/`, `docs/`.
 - **AWS stack:** Cognito (email OTP), API Gateway (REST + WebSocket), Lambda, DynamoDB (single-table), S3 (private), SES, CloudWatch, SAM IaC, Razorpay test mode.
+- **Region/scope:** `ap-south-1`, single-college initial implementation.
 - **Security:** least privilege IAM, no secrets in git, backend RBAC/ownership checks on every endpoint, presigned S3 URLs, audit all important mutations.
 - **Data:** DynamoDB single-table; DynamoDB is source of truth; idempotency for retries/offline sync/payments.
-- **Testing:** unit + integration per task; e2e smoke for critical flows; manual checklist before commit.
+- **Testing:** unit + integration per task; e2e smoke for critical flows; manual checklist before commit; **1,000+ realistic record** testing for CRUD/list/search/filter/pagination.
+- **Performance:** mobile and desktop load < 2s for key screens; Lighthouse > 85; record actual measurements.
+- **Payments:** Razorpay is an optional workshop/event workflow, but **success, failure, refund implementation is mandatory** (test mode, backend-verified).
 - **Docs:** update `docs/task-log.md`, API docs, and decisions when changed.
 
 ## Task index
