@@ -1,0 +1,25 @@
+{
+  "name": "campusflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CampusFlow - Campus Placement Management SaaS (Cybernetics assessment)",
+  "packageManager": "pnpm@12.19.0",
+  "scripts": {
+    "dev:web": "pnpm --filter frontend-web dev",
+    "dev:mobile": "pnpm --filter frontend-mobile start",
+    "dev:backend": "pnpm --filter backend dev",
+    "build": "pnpm -r --if-present build",
+    "build:web": "pnpm --filter frontend-web build",
+    "build:mobile": "pnpm --filter frontend-mobile build",
+    "build:backend": "pnpm --filter backend build",
+    "lint": "pnpm -r --if-present lint",
+    "format": "prettier --check .",
+    "format:write": "prettier --write .",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  }
+}

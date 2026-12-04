@@ -1,0 +1,8 @@
+node_modules
+dist
+build
+.next
+coverage
+.expo
+pnpm-lock.yaml
+infra/sam/.aws-sam

@@ -1,0 +1,8 @@
+packages:
+  - "frontend-web"
+  - "frontend-mobile"
+  - "backend"
+  - "packages/*"
+  - "tests"
+
+

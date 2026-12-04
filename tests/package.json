@@ -1,0 +1,9 @@
+{
+  "name": "tests",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-package smoke/integration tests for CampusFlow (expanded in later tasks)",
+  "scripts": {
+    "test": "echo \"No cross-package tests configured in Task 1.1\""
+  }
+}
