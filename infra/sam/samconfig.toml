@@ -1,0 +1,35 @@
+# CampusFlow SAM CLI config (no secrets).
+# Do NOT run deploy/import without explicit approval. The DynamoDB table CampusFlow-dev
+# already exists and must be imported into the stack (Retain/no-replace) before any deploy.
+
+version = 0.1
+
+[default.global.parameters]
+region = "ap-south-1"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.validate.parameters]
+lint = true
+
+[dev.deploy.parameters]
+stack_name = "campusflow-dev"
+resolve_s3 = true
+s3_prefix = "campusflow-dev"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "AppName=\"CampusFlow\" Stage=\"dev\" CorsAllowedOrigins=\"http://localhost:3000,http://localhost:3010\" CognitoUserPoolId=\"\" CognitoUserPoolClientId=\"\" CognitoJwtIssuer=\"\""
+image_repositories = []
+
+[demo.deploy.parameters]
+stack_name = "campusflow-demo"
+resolve_s3 = true
+s3_prefix = "campusflow-demo"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "AppName=\"CampusFlow\" Stage=\"demo\" CorsAllowedOrigins=\"https://app.example.edu\" CognitoUserPoolId=\"\" CognitoUserPoolClientId=\"\" CognitoJwtIssuer=\"\""
+image_repositories = []

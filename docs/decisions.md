@@ -23,3 +23,11 @@
 - Confirm Node/pnpm versions for team (current: Node 22.23.5, pnpm 12.19.0).
 - Add missing reference docs in workspace when provided (Cybernetics assignment, engineering plan, mentor AWS/AI-agent instructions, AWS-focused task breakdown).
 
+
+## Task 1.4 (SAM baseline)
+
+- **HTTP API (API Gateway v2)** selected for baseline REST endpoints (`/v1/health` now; business APIs later). Lower latency/cost and simple Lambda proxy integration; WebSocket API will be added separately for realtime (Task 9.3).
+- **Lambda runtime:** Node.js 20 on arm64, bundled with SAM/esbuild metadata from `backend/src/handlers/*`.
+- **Observability baseline:** structured JSON logs (`timestamp/level/message/service/stage/requestId`), request correlation via `x-request-id` / API Gateway request ID, 14-day log retention for health function, CloudWatch alarms for Lambda Errors/Throttles and API 5xx.
+- **DynamoDB IaC safety:** existing manually created `CampusFlow-dev` table is represented in SAM as an import-ready resource with `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain`. **No deploy/import executed without explicit approval**. Template properties must match the real table exactly before import.
+- **S3 baseline:** private documents bucket with Block Public Access, SSE-S3, versioning, and CORS for presigned uploads (no public object access).

@@ -1,10 +1,11 @@
-# Run CampusFlow Locally (Task 1.1)
+# Run CampusFlow Locally
 
 ## Prerequisites
 
 - Node.js 20+ (tested with Node 22)
-- pnpm 10+ (workspace uses pnpm)
+- pnpm 10+
 - Expo Go app / Android emulator for mobile (optional for web-only smoke)
+- AWS SAM CLI + AWS CLI (only needed for Task 1.4+ SAM validate/build/deploy workflows; **not required** for local dev)
 
 ## Install
 
@@ -36,6 +37,20 @@ pnpm dev:backend
 
 Health endpoint: `http://localhost:4000/v1/health`
 
+Expected response (example):
+
+```json
+{
+  "status": "ok",
+  "service": "campusflow-api",
+  "stage": "local",
+  "timestamp": "2026-...",
+  "requestId": "..."
+}
+```
+
+Local backend logs are structured JSON lines and include `requestId`.
+
 ## Build / checks
 
 ```bash
@@ -45,12 +60,26 @@ pnpm lint
 pnpm test
 ```
 
+## SAM baseline (Task 1.4 - prepared, no deploy/import)
+
+Template: `infra/sam/template.yaml`
+
+Safe local commands (no AWS deploy/import):
+
+```bash
+pnpm --filter backend build
+sam validate --lint -t infra/sam/template.yaml
+sam build -t infra/sam/template.yaml
+```
+
+> `sam deploy` / CloudFormation import are **blocked until explicit approval**. The DynamoDB table `CampusFlow-dev` already exists and must be imported (Retain/no-replace), not recreated.
+
 ## Environment
 
 Copy `.env.example` values into package-specific env files when needed.
 
 - Web: `frontend-web/.env.local`
 - Mobile: `frontend-mobile/.env`
-- Backend: `backend/.env`
+- Backend: `backend/.env` (local only)
 
 Do not commit real secrets.

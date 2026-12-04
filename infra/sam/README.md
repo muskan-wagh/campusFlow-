@@ -1,9 +1,53 @@
 # AWS SAM (infra/sam)
 
-This folder will contain AWS SAM templates and deployment config.
+This folder contains CampusFlow AWS SAM infrastructure baseline.
 
-## Task 1.1 scope
+## Current status
 
-- Placeholder only.
-- No DynamoDB, Cognito, API Gateway, Lambda deployment, or other AWS infrastructure implemented in Task 1.1.
-- SAM infrastructure is planned for Task 1.4.
+- **Task 1.4 baseline prepared (local template/config/docs).**
+- **No AWS deploy/import performed.** `sam validate`/`sam build` should be run locally; `sam deploy` and CloudFormation import require explicit approval.
+- A **development DynamoDB table was created manually in AWS Console** and its manual configuration is complete. It must be preserved.
+
+## Files
+
+- `template.yaml` - SAM template (HTTP API, health Lambda, DynamoDB table resource definition for import, S3 documents bucket, alarms/logs)
+- `samconfig.toml` - SAM CLI config (no secrets)
+- `params/dev.json`, `params/demo.json` - stage parameter files (no secrets)
+
+## Existing manual dev DynamoDB table (do not recreate)
+
+| Setting | Value |
+|---|---|
+| Table name | `CampusFlow-dev` |
+| Region | `ap-south-1` |
+| Partition key | `PK` (String) |
+| Sort key | `SK` (String) |
+| Billing mode | On-demand |
+| TTL | Enabled (attribute: `ttl`) |
+| GSI1 | `GSI1PK` (String), `GSI1SK` (String), projection `ALL` — **ACTIVE** |
+| GSI2 | `GSI2PK` (String), `GSI2SK` (String), projection `ALL` — **ACTIVE** |
+| DynamoDB Streams | Enabled (`NEW_AND_OLD_IMAGES`) |
+
+**Do not create another DynamoDB table. Do not modify or replace this table/index configuration.**
+
+## Manual configuration checklist
+
+- [x] Table created (`CampusFlow-dev`, `ap-south-1`, `PK`/`SK`)
+- [x] On-demand billing mode
+- [x] TTL enabled (`ttl`)
+- [x] GSI1 created and ACTIVE (`GSI1PK`, `GSI1SK`, `ALL`)
+- [x] GSI2 created and ACTIVE (`GSI2PK`, `GSI2SK`, `ALL`)
+- [x] DynamoDB Streams enabled (`NEW_AND_OLD_IMAGES`)
+- [ ] **Pending (explicit approval required):** CloudFormation/SAM resource import (bring existing table under IaC, no accidental replacement)
+- [ ] **Pending (explicit approval required):** `sam deploy` of baseline stack after import plan is reviewed
+
+## IaC / import note (preserve company requirement)
+
+The company requires Infrastructure as Code (AWS SAM). The manually created table must be brought under IaC by **CloudFormation resource import** during/after Task 1.4 (after approval):
+
+1. Confirm template table properties match the real table exactly (`TableName`, keys, GSIs, TTL, streams, billing mode).
+2. Keep `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain`.
+3. Import the existing `CampusFlow-dev` table into the stack (do not create a new table).
+4. Run drift detection; make future changes through SAM only.
+
+**Safety:** do not use local `sam sync` to manage this resource before the import plan is reviewed. Changing key schema/table name causes replacement.

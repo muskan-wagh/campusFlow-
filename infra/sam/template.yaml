@@ -1,0 +1,290 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  CampusFlow SAM baseline (Task 1.4). HTTP API + Lambda health endpoint + baseline
+  DynamoDB/S3/observability resources. IMPORTANT: The DynamoDB table CampusFlow-dev
+  already exists (manually created). Do NOT deploy/import this stack without explicit
+  approval and a reviewed CloudFormation resource-import plan.
+
+Parameters:
+  AppName:
+    Type: String
+    Default: CampusFlow
+    Description: Application name prefix for resource naming.
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - demo
+    Description: Deployment stage.
+  CorsAllowedOrigins:
+    Type: CommaDelimitedList
+    Default: "http://localhost:3000,http://localhost:3010"
+    Description: Comma-separated CORS origins for HTTP API and S3 presigned uploads.
+  CognitoUserPoolId:
+    Type: String
+    Default: ""
+    Description: Placeholder. Existing/created Cognito User Pool ID (set in Task 2.1).
+  CognitoUserPoolClientId:
+    Type: String
+    Default: ""
+    Description: Placeholder. Cognito app client ID (set in Task 2.1).
+  CognitoJwtIssuer:
+    Type: String
+    Default: ""
+    Description: Placeholder. Cognito issuer URL (set in Task 2.1).
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    MemorySize: 256
+    Architectures:
+      - arm64
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+        SERVICE_NAME: campusflow-api
+        TABLE_NAME: !Sub "${AppName}-${Stage}"
+        DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucket
+        LOG_LEVEL: INFO
+
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Stage
+      CorsConfiguration:
+        AllowOrigins: !Ref CorsAllowedOrigins
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Request-Id
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 100
+        ThrottlingRateLimit: 50
+      Tags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AppName}-${Stage}-health"
+      CodeUri: ../../backend
+      Handler: health.handler
+      Description: CampusFlow health endpoint (GET /v1/health)
+      Events:
+        HealthGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /v1/health
+      Policies:
+        - AWSLambdaBasicExecutionRole
+      Tags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/health.ts
+
+  HealthFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppName}-${Stage}-health"
+      RetentionInDays: 14
+
+  # ---------------------------------------------------------------------------
+  # DynamoDB single table (CampusFlow-dev already exists - MANUAL / IMPORT ONLY)
+  # ---------------------------------------------------------------------------
+  # DO NOT deploy as a create. This resource definition is prepared for
+  # CloudFormation resource import so the existing table can be brought under IaC.
+  # Properties MUST match the real table exactly before import.
+  # Verified existing config:
+  #   Table: CampusFlow-dev, ap-south-1, PK/SK String, on-demand, TTL ttl,
+  #   GSI1 (GSI1PK/GSI1SK, ALL) ACTIVE, GSI2 (GSI2PK/GSI2SK, ALL) ACTIVE,
+  #   Streams NEW_AND_OLD_IMAGES.
+  CampusFlowTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "${AppName}-${Stage}"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      Tags:
+        - Key: App
+          Value: !Ref AppName
+        - Key: Stage
+          Value: !Ref Stage
+
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${AppName}-${Stage}-documents-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - "*"
+            AllowedMethods:
+              - GET
+              - PUT
+              - HEAD
+            AllowedOrigins: !Ref CorsAllowedOrigins
+            ExposedHeaders:
+              - ETag
+              - x-amz-request-id
+            MaxAge: 3000
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      Tags:
+        - Key: App
+          Value: !Ref AppName
+        - Key: Stage
+          Value: !Ref Stage
+
+  # -----------------------------
+  # Observability (baseline alarms)
+  # -----------------------------
+  HealthFunctionErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${Stage}-health-errors"
+      AlarmDescription: "Health Lambda errors >= 1 in 5 minutes"
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref HealthFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  HealthFunctionThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${Stage}-health-throttles"
+      AlarmDescription: "Health Lambda throttles >= 1 in 5 minutes"
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref HealthFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${Stage}-httpapi-5xx"
+      AlarmDescription: "HTTP API 5xx responses >= 1 in 5 minutes"
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref HttpApi
+        - Name: Stage
+          Value: !Ref Stage
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+Outputs:
+  HealthApiUrl:
+    Description: Health endpoint URL
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}/v1/health"
+  HttpApiId:
+    Description: HTTP API ID
+    Value: !Ref HttpApi
+  HealthFunctionName:
+    Description: Health Lambda function name
+    Value: !Ref HealthFunction
+  CampusFlowTableName:
+    Description: DynamoDB table name (existing table - import required before create)
+    Value: !Ref CampusFlowTable
+  CampusFlowTableArn:
+    Description: DynamoDB table ARN
+    Value: !GetAtt CampusFlowTable.Arn
+  DocumentsBucketName:
+    Description: Private documents S3 bucket name
+    Value: !Ref DocumentsBucket

@@ -16,7 +16,7 @@ CampusFlow is a Campus Placement Management SaaS for Students, TPOs, and Recruit
 Next.js Web  +  Expo Mobile
           \      /
            \    /
-         API Gateway (REST + WebSocket)
+         API Gateway (HTTP API + WebSocket API)
                  |
               Lambda
       -----------------------------
@@ -25,6 +25,13 @@ Next.js Web  +  Expo Mobile
                           \
                         Razorpay (test mode)
 ```
+
+## Task 1.4 baseline (prepared, not deployed)
+
+- **API style:** Amazon API Gateway HTTP API (v2) selected for baseline REST endpoints (lower latency/cost; WebSocket API will be added separately for realtime).
+- **Health endpoint:** `GET /v1/health` backed by Lambda (`backend/src/handlers/health.ts`).
+- **Observability:** structured JSON logs with request correlation (`x-request-id` / API Gateway requestId), CloudWatch log group retention, baseline alarms (Lambda errors/throttles, API 5xx).
+- **IaC:** `infra/sam/template.yaml` defines baseline resources. DynamoDB table resource is import-ready for the existing manual `CampusFlow-dev` table (Retain/no-replace). No deploy/import performed without explicit approval.
 
 ## Task 1.1 boundaries
 

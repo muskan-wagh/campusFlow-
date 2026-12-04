@@ -1,13 +1,19 @@
 import type { HealthResponse } from "@campusflow/contracts";
 
+export interface HealthContext {
+  stage?: string;
+  requestId?: string;
+}
+
 /**
- * Minimal health handler placeholder.
- * Real API Gateway/Lambda wiring will be added in later tasks (SAM/infra tasks).
+ * Health response builder. Used by the Lambda handler and local dev server.
  */
-export function getHealth(): HealthResponse {
+export function getHealth(context: HealthContext = {}): HealthResponse {
   return {
     status: "ok",
-    service: "campusflow-backend",
+    service: "campusflow-api",
+    stage: context.stage ?? process.env.STAGE ?? "local",
     timestamp: new Date().toISOString(),
+    ...(context.requestId ? { requestId: context.requestId } : {}),
   };
 }

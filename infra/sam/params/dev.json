@@ -1,0 +1,10 @@
+{
+  "Parameters": {
+    "AppName": "CampusFlow",
+    "Stage": "dev",
+    "CorsAllowedOrigins": "http://localhost:3000,http://localhost:3010",
+    "CognitoUserPoolId": "",
+    "CognitoUserPoolClientId": "",
+    "CognitoJwtIssuer": ""
+  }
+}
