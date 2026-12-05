@@ -215,3 +215,11 @@ Use this log to record what was done per task.
   - Recruiter download access currently returns deny unless proven applicant/assignment evidence exists (safe default); full recruiter-applicant linkage will be exercised when Tasks 5/6 create application/assignment records.
 - **Issues/notes:** Local server can route resume endpoints, but real presign/headObject calls require AWS credentials and a real bucket. No secrets committed. Existing Cognito group/OTP delivery still not user-tested end-to-end.
 - **Next task:** Task 3.3 (Web student profile) or Task 3.4 per approved sequence.
+
+## 2026-12-05 — Task 3.2 correction (resume file type validation)
+
+- **Task:** Task 3.2 correction - resume upload format rule fix
+- **Summary:** Corrected resume upload validation to match CampusFlow requirement: allow PDF/JPG/PNG only (5 MB max) and reject DOCX/other formats. Validation now checks file extension + declared MIME type on upload URL creation and verifies uploaded object metadata (HeadObject size/content type) on completion.
+- **Files changed:** `packages/contracts/src/files.ts`, `packages/contracts/src/index.ts`, `backend/src/handlers/resume-files.ts`, `backend/src/handlers/resume-files.test.ts`, `docs/api-conventions.md`, `docs/task-log.md`
+- **Tests/checks:** `pnpm --filter @campusflow/contracts build`, `pnpm --filter backend test`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` (see final report for results).
+- **Manual verification:** No real S3 upload performed; no AWS deploy/changes.

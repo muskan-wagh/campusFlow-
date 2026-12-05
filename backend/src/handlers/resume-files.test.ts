@@ -55,17 +55,41 @@ describe("resume files handler", () => {
     expect(s3.puts[0].contentLength).toBe(1024);
   });
 
-  it("rejects invalid mime type and oversized file", async () => {
+  it("allows valid JPG and PNG upload URL requests", async () => {
+    const { s3 } = await setup(student);
+    const jpg = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "resume.jpg", contentType: "image/jpeg", sizeBytes: 2048 }), ctx("POST", "/v1/files/resume/upload-url"));
+    expect(jpg.statusCode).toBe(200);
+    const jpgBody = JSON.parse(jpg.body);
+    expect(jpgBody.requiredHeaders["Content-Type"]).toBe("image/jpeg");
+
+    const png = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "resume.png", contentType: "image/png", sizeBytes: 2048 }), ctx("POST", "/v1/files/resume/upload-url"));
+    expect(png.statusCode).toBe(200);
+    const pngBody = JSON.parse(png.body);
+    expect(pngBody.requiredHeaders["Content-Type"]).toBe("image/png");
+    expect(s3.puts).toHaveLength(2);
+  });
+
+  it("rejects DOCX, invalid mime type, and mismatched extension", async () => {
     await setup(student);
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "resume.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"))
+    ).rejects.toMatchObject({ statusCode: 400 });
     await expect(
       resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "x.exe", contentType: "application/x-msdownload", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"))
     ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "resume.pdf", contentType: "image/png", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"))
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("rejects oversized files on upload URL creation", async () => {
+    await setup(student);
     await expect(
       resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "x.pdf", contentType: "application/pdf", sizeBytes: 6 * 1024 * 1024 }), ctx("POST", "/v1/files/resume/upload-url"))
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 
-  it("student can complete upload and profile resumeFileId is set", async () => {
+  it("student can complete upload and profile resumeFileId is set (PDF)", async () => {
     const { s3, profiles, service } = await setup(student);
     const create = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "cv.pdf", contentType: "application/pdf", sizeBytes: 1234 }), ctx("POST", "/v1/files/resume/upload-url"));
     const created = JSON.parse(create.body);
@@ -88,6 +112,27 @@ describe("resume files handler", () => {
     const create = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "cv.pdf", contentType: "application/pdf", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"));
     const created = JSON.parse(create.body);
     s3.headResult = { exists: false };
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: created.fileId }), ctx("POST", "/v1/files/resume/complete"))
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("complete rejects mismatched/invalid uploaded object metadata (type/size)", async () => {
+    const { s3 } = await setup(student);
+    const create = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "cv.pdf", contentType: "application/pdf", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"));
+    const created = JSON.parse(create.body);
+
+    s3.headResult = { exists: true, contentLength: 100, contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: created.fileId }), ctx("POST", "/v1/files/resume/complete"))
+    ).rejects.toMatchObject({ statusCode: 400 });
+
+    s3.headResult = { exists: true, contentLength: 999, contentType: "application/pdf" };
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: created.fileId }), ctx("POST", "/v1/files/resume/complete"))
+    ).rejects.toMatchObject({ statusCode: 400 });
+
+    s3.headResult = { exists: true, contentLength: 6 * 1024 * 1024, contentType: "application/pdf" };
     await expect(
       resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: created.fileId }), ctx("POST", "/v1/files/resume/complete"))
     ).rejects.toMatchObject({ statusCode: 400 });

@@ -12,10 +12,13 @@ export type {
 } from "./files";
 export {
   RESUME_ALLOWED_CONTENT_TYPES,
+  RESUME_ALLOWED_EXTENSIONS,
   RESUME_MAX_SIZE_BYTES,
   RESUME_PRESIGN_UPLOAD_EXPIRES_SECONDS,
   RESUME_PRESIGN_DOWNLOAD_EXPIRES_SECONDS,
   isAllowedResumeContentType,
+  isAllowedResumeExtensionForContentType,
+  getFileExtension,
   sanitizeFileName,
   resumeExtensionForContentType,
 } from "./files";

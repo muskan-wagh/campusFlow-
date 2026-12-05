@@ -165,18 +165,18 @@ Implemented (backend/local handler + SAM route scaffold; no AWS deployment perfo
 
 - `POST /v1/files/resume/upload-url` (STUDENT)
   - Request: `{ fileName, contentType, sizeBytes }`
-  - Validates: PDF/DOCX only, max 5 MB, non-empty filename.
+  - Validates: PDF/JPG/PNG only (MIME + extension match), max 5 MB, non-empty filename. DOCX/others rejected.
   - Response: `{ fileId, uploadUrl, method:"PUT", expiresInSeconds, requiredHeaders, maxSizeBytes, allowedContentTypes }`
   - Client uploads file bytes directly to S3 using the presigned PUT URL and `Content-Type` header.
 - `POST /v1/files/resume/complete` (STUDENT)
   - Request: `{ fileId }`
-  - Backend verifies S3 object exists (HeadObject), checks size/type match, stores FileMetadata, sets student profile `resumeFileId`.
+  - Backend verifies S3 object exists (HeadObject), checks uploaded size/content-type metadata match and allowed type, stores FileMetadata, sets student profile `resumeFileId`.
 - `GET /v1/files/{fileId}/download-url` (authenticated)
   - Authorization: file owner student, TPO, or recruiter with proven applicant/assignment access (secure default deny).
   - Returns short-lived presigned GET URL; does not expose raw S3 key.
 
 ### File constraints (Task 3.2)
-- Allowed types: `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`
-- Max size: 5 MB
+- Allowed types: `application/pdf`, `image/jpeg` (`.jpg`/`.jpeg`), `image/png` (`.png`)
+- Max size: 5 MB (enforced on presign request and upload completion metadata)
 - Bucket must remain private; uploads/downloads only via short-lived presigned URLs.
 - S3 CORS must allow browser PUT/GET/HEAD from approved frontend origins (SAM template includes baseline CORS rule; real bucket config applies only when deployed/approved).

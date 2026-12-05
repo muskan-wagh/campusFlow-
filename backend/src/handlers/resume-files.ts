@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import {
   RESUME_ALLOWED_CONTENT_TYPES,
+  RESUME_ALLOWED_EXTENSIONS,
   RESUME_MAX_SIZE_BYTES,
   isAllowedResumeContentType,
+  isAllowedResumeExtensionForContentType,
   resumeExtensionForContentType,
   sanitizeFileName,
 } from "@campusflow/contracts";
@@ -106,16 +108,17 @@ function parseFileIdFromDownloadPath(path: string): string | null {
 
 function validateUploadRequest(input: CreateResumeUploadUrlRequest): { fileName: string; contentType: string; sizeBytes: number } {
   if (typeof input !== "object" || input === null || Array.isArray(input)) throw badRequest("Request body must be a JSON object");
-  const fileName = sanitizeFileName(String(input.fileName ?? ""));
+  const rawName = String(input.fileName ?? "");
+  const fileName = sanitizeFileName(rawName);
   const contentType = String(input.contentType ?? "").trim().toLowerCase();
   const sizeBytes = Number(input.sizeBytes);
 
-  if (!fileName || fileName === "resume") {
-    // allow "resume" fallback only when original was empty-ish but we still want explicit name
-    if (!String(input.fileName ?? "").trim()) throw badRequest("fileName is required");
-  }
+  if (!rawName.trim()) throw badRequest("fileName is required");
   if (!isAllowedResumeContentType(contentType)) {
-    throw badRequest("Invalid resume file type", { allowedContentTypes: RESUME_ALLOWED_CONTENT_TYPES });
+    throw badRequest("Invalid resume file type. Only PDF, JPG, and PNG are allowed.", { allowedContentTypes: RESUME_ALLOWED_CONTENT_TYPES, allowedExtensions: RESUME_ALLOWED_EXTENSIONS });
+  }
+  if (!isAllowedResumeExtensionForContentType(fileName, contentType)) {
+    throw badRequest("File extension does not match allowed resume type.", { allowedExtensions: RESUME_ALLOWED_EXTENSIONS, allowedContentTypes: RESUME_ALLOWED_CONTENT_TYPES });
   }
   if (!Number.isInteger(sizeBytes) || sizeBytes <= 0) {
     throw badRequest("sizeBytes must be a positive integer");
@@ -125,7 +128,8 @@ function validateUploadRequest(input: CreateResumeUploadUrlRequest): { fileName:
   }
 
   const ext = resumeExtensionForContentType(contentType);
-  const normalizedName = ext && !fileName.toLowerCase().endsWith(ext) ? `${fileName}${ext}` : fileName;
+  const hasAllowedExt = isAllowedResumeExtensionForContentType(fileName, contentType);
+  const normalizedName = hasAllowedExt ? fileName : (ext ? `${fileName}${ext}` : fileName);
   return { fileName: normalizedName.slice(0, 120), contentType, sizeBytes };
 }
 
@@ -201,17 +205,26 @@ export async function resumeFilesHandler(event: ApiGatewayHttpEvent, request: Re
     if (!head.exists) {
       throw badRequest("Uploaded file was not found in storage. Upload the file to the presigned URL before completing.");
     }
+    if (!isAllowedResumeContentType(record.contentType)) {
+      throw badRequest("Stored resume content type is invalid");
+    }
     if (typeof head.contentLength === "number") {
       if (head.contentLength <= 0) throw badRequest("Uploaded file is empty");
       if (head.contentLength > RESUME_MAX_SIZE_BYTES) throw badRequest("Uploaded file exceeds maximum allowed size", { maxSizeBytes: RESUME_MAX_SIZE_BYTES });
       if (head.contentLength !== record.sizeBytes) {
         throw badRequest("Uploaded file size does not match the presigned upload request", { expected: record.sizeBytes, actual: head.contentLength });
       }
+    } else {
+      // Conservative: require known size metadata when available via headObject; if missing, still enforce declared size limit.
+      if (record.sizeBytes > RESUME_MAX_SIZE_BYTES) throw badRequest("Uploaded file exceeds maximum allowed size", { maxSizeBytes: RESUME_MAX_SIZE_BYTES });
     }
     if (head.contentType) {
       const normalized = head.contentType.split(";")[0].trim().toLowerCase();
-      if (normalized && normalized !== record.contentType && normalized !== "application/octet-stream") {
-        throw badRequest("Uploaded file content type does not match the presigned upload request");
+      if (!normalized || !isAllowedResumeContentType(normalized)) {
+        throw badRequest("Uploaded file content type is not allowed", { allowedContentTypes: RESUME_ALLOWED_CONTENT_TYPES });
+      }
+      if (normalized !== record.contentType) {
+        throw badRequest("Uploaded file content type does not match the presigned upload request", { expected: record.contentType, actual: normalized });
       }
     }
 
