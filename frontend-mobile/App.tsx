@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { confirmEmailOtp, friendlyAuthError, getAccessToken, isCognitoConfigured, signOut, startEmailOtpSignIn } from "./src/auth";
 import { getMe, type MeResponse } from "./src/api";
+import { ProfileScreen } from "./src/ProfileScreen";
 
-type Screen = "loading" | "login" | "otp" | "app";
+type Screen = "loading" | "login" | "otp" | "app" | "profile";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("loading");
@@ -118,8 +119,20 @@ export default function App() {
             {me.studentProfile ? (
               <Text style={styles.line}><Text style={styles.bold}>Profile: </Text>{me.studentProfile.completionPercentage}% complete</Text>
             ) : null}
-            <Text style={styles.muted}>Role shell placeholder. Feature screens will be added in subsequent tasks.</Text>
+            {me.user.role === "STUDENT" ? (
+              <Pressable style={styles.button} onPress={() => setScreen("profile")}><Text style={styles.buttonText}>My Profile</Text></Pressable>
+            ) : null}
+            <Text style={styles.muted}>More role-specific screens will be added in subsequent tasks.</Text>
             <Pressable style={styles.secondaryButton} onPress={onLogout}><Text>Log out</Text></Pressable>
+          </View>
+        )}
+
+        {screen === "profile" && me?.user.role === "STUDENT" && (
+          <View style={{ gap: 12 }}>
+            <Pressable style={styles.secondaryButton} onPress={() => { setScreen("app"); void getMe().then(setMe).catch(() => {}); }}>
+              <Text>← Back to dashboard</Text>
+            </Pressable>
+            <ProfileScreen onSignedOut={() => { void onLogout(); }} />
           </View>
         )}
       </ScrollView>

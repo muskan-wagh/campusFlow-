@@ -246,3 +246,15 @@ Use this log to record what was done per task.
   - Workspace `pnpm build`: pass
 - **Manual verification (remaining):** Real login + profile save against deployed/local API with real Cognito; real S3 resume upload/download in browser (bucket CORS must allow approved origin + PUT/GET/HEAD); confirm responsive layout on mobile/tablet/desktop.
 - **Issues/notes:** No AWS resources created/modified/deployed. No mock-only backend logic added. Resume upload uses real presigned URL flow but requires real AWS bucket/CORS/IAM/credentials in environment.
+
+## 2026-12-05 — Task 3.4 Mobile student profile & resume
+
+- **Task:** Task 3.4 - Mobile student profile & resume
+- **Summary:** Added mobile student profile screen in Expo app with profile load/edit/save (`/v1/students/me/profile`), completion indicator, validation/error/success/loading states, and resume upload/replace/download using presigned URL flow (`/files/resume/upload-url`, upload PUT via `expo-file-system`, `/files/resume/complete`, `/files/{id}/download-url`). Added basic offline profile cache (FileSystem document cache) for viewing when network fails. Wired screen into existing auth-gated mobile app (STUDENT role).
+- **Files changed:** `frontend-mobile/App.tsx`, `frontend-mobile/src/api.ts`, `frontend-mobile/src/ProfileScreen.tsx`, `frontend-mobile/src/profile-utils.ts`, `frontend-mobile/src/profile-utils.test.ts`, `frontend-mobile/package.json`, `frontend-mobile/tsconfig.json`, `docs/task-log.md`, `pnpm-lock.yaml`
+- **Commands run:** `pnpm --filter frontend-mobile typecheck`, `pnpm --filter frontend-mobile test`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`
+- **Tests/build results:**
+  - Mobile unit tests (node strip-types): 4 passed (profile form mapping/validation/normalize/resume file validation).
+  - Workspace typecheck/lint/test/build: pass (contracts 15, backend 36, frontend-web 8, mobile 4).
+- **Manual verification (remaining):** Real device/emulator test with real Cognito/API; pick PDF/JPG/PNG and confirm upload/download; verify profile changes reflect on web; confirm offline cached profile view.
+- **Issues/notes:** No AWS resources created/modified/deployed. Document picker/file upload depends on Expo runtime; presigned S3 upload requires real bucket CORS/IAM.
