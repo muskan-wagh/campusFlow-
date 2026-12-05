@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Icon } from "@/components/icon";
+import { CurrentYear } from "@/components/current-year";
 
 const FEATURES = [
   {
@@ -190,7 +192,7 @@ export default function Home() {
 
       <footer className="landing-footer">
         <div className="landing-footer-inner">
-          <span>© {new Date().getFullYear()} CampusFlow</span>
+          <span>© <Suspense fallback={null}><CurrentYear /></Suspense> CampusFlow</span>
           <span>Secure, role-aware campus placement management.</span>
         </div>
       </footer>
