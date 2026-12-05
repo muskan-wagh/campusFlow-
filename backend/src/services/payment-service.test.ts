@@ -149,4 +149,98 @@ describe("PaymentService", () => {
     expect((await core.services.payments.getPayment(actor, order.paymentId)).userId).toBe(actor.userId);
     expect(other.userId).toBe(actor.userId);
   });
+
+  it("rejects order and amount mismatches from the provider", async () => {
+    const actor = await studentActor();
+    const order = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    provider.payments.set("pay_mismatch", {
+      id: "pay_mismatch",
+      order_id: "order_other",
+      amount: order.amountMinor,
+      currency: "INR",
+      status: "captured",
+    });
+    await expect(core.services.payments.verifyPayment(actor, {
+      paymentId: order.paymentId,
+      razorpayOrderId: order.razorpayOrderId,
+      razorpayPaymentId: "pay_mismatch",
+      razorpaySignature: `sig_${order.razorpayOrderId}_pay_mismatch`,
+    }, "r")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+    const second = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    provider.payments.set("pay_amount", {
+      id: "pay_amount",
+      order_id: second.razorpayOrderId,
+      amount: 1,
+      currency: "INR",
+      status: "captured",
+    });
+    await expect(core.services.payments.verifyPayment(actor, {
+      paymentId: second.paymentId,
+      razorpayOrderId: second.razorpayOrderId,
+      razorpayPaymentId: "pay_amount",
+      razorpaySignature: `sig_${second.razorpayOrderId}_pay_amount`,
+    }, "r")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
+  it("prevents one student from reading or verifying another student's payment", async () => {
+    const identity = await core.verifier.verifyAuthorizationHeader("Bearer local:STUDENT:student2@campusflow.local");
+    const { UserService } = await import("./user-service");
+    const otherStudent = (await new UserService(core.services.users).authenticateAndProvision(identity)).user;
+    const actor = await studentActor();
+    const order = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    await expect(core.services.payments.getPayment(otherStudent, order.paymentId)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(core.services.payments.reportFailure(otherStudent, order.paymentId, "x", "r")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(core.services.payments.verifyPayment(otherStudent, {
+      paymentId: order.paymentId,
+      razorpayOrderId: order.razorpayOrderId,
+      razorpayPaymentId: "pay_x",
+      razorpaySignature: "sig",
+    }, "r")).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("ignores webhook capture with a mismatched amount and keeps final statuses", async () => {
+    const actor = await studentActor();
+    const order = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    const mismatch = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_wh_bad", order_id: order.razorpayOrderId, amount: 1 } } },
+    });
+    await core.services.payments.webhook(mismatch, "whsec_test", "evt_bad");
+    expect((await core.services.payments.getPayment(actor, order.paymentId)).status).toBe("PENDING");
+
+    const failed = JSON.stringify({
+      event: "payment.failed",
+      payload: { payment: { entity: { id: "pay_wh_fail", order_id: order.razorpayOrderId, error_description: "Card declined" } } },
+    });
+    await core.services.payments.webhook(failed, "whsec_test", "evt_fail");
+    const failedView = await core.services.payments.getPayment(actor, order.paymentId);
+    expect(failedView.status).toBe("FAILED");
+    expect(failedView.failureReason).toBe("Card declined");
+
+    const lateCapture = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_wh_late", order_id: order.razorpayOrderId, amount: order.amountMinor } } },
+    });
+    await core.services.payments.webhook(lateCapture, "whsec_test", "evt_late");
+    expect((await core.services.payments.getPayment(actor, order.paymentId)).status).toBe("FAILED");
+  });
+
+  it("processes refund webhooks idempotently", async () => {
+    const actor = await studentActor();
+    const { order } = await capturedPayment(actor);
+    const tpo = await core.user(UserRole.TPO);
+    const refund = await core.services.payments.refund(tpo, { paymentId: order.paymentId, amountMinor: 20000 }, "r");
+    expect(refund.razorpayRefundId).toBeTruthy();
+    const body = JSON.stringify({
+      event: "refund.processed",
+      payload: { refund: { entity: { id: refund.razorpayRefundId, payment_id: "pay_1", amount: 20000 } } },
+    });
+    const first = await core.services.payments.webhook(body, "whsec_test", "evt_refund_1");
+    expect(first.processed).toBe(true);
+    const second = await core.services.payments.webhook(body, "whsec_test", "evt_refund_1");
+    expect(second.processed).toBe(false);
+    const view = await core.services.payments.getPayment(tpo, order.paymentId);
+    expect(view.status).toBe("PARTIALLY_REFUNDED");
+  });
 });
