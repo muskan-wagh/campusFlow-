@@ -57,10 +57,12 @@ describe("resume files handler", () => {
 
   it("rejects invalid mime type and oversized file", async () => {
     await setup(student);
-    const badType = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "x.exe", contentType: "application/x-msdownload", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"));
-    expect(badType.statusCode).toBe(400);
-    const tooBig = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "x.pdf", contentType: "application/pdf", sizeBytes: 6 * 1024 * 1024 }), ctx("POST", "/v1/files/resume/upload-url"));
-    expect(tooBig.statusCode).toBe(400);
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "x.exe", contentType: "application/x-msdownload", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"))
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "x.pdf", contentType: "application/pdf", sizeBytes: 6 * 1024 * 1024 }), ctx("POST", "/v1/files/resume/upload-url"))
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it("student can complete upload and profile resumeFileId is set", async () => {
@@ -86,8 +88,9 @@ describe("resume files handler", () => {
     const create = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "cv.pdf", contentType: "application/pdf", sizeBytes: 100 }), ctx("POST", "/v1/files/resume/upload-url"));
     const created = JSON.parse(create.body);
     s3.headResult = { exists: false };
-    const complete = await resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: created.fileId }), ctx("POST", "/v1/files/resume/complete"));
-    expect(complete.statusCode).toBe(400);
+    await expect(
+      resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: created.fileId }), ctx("POST", "/v1/files/resume/complete"))
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it("unauthorized user cannot download another student's resume", async () => {
@@ -104,8 +107,9 @@ describe("resume files handler", () => {
     const service = new UserService(users);
     _setResumeFilesHandlerState({ service, verifier: new FakeVerifier(otherStudent), files: ownerState.files, profiles: ownerState.profiles, s3: ownerState.s3, access: ownerState.access });
     await service.authenticateAndProvision(otherStudent);
-    const res = await resumeFilesHandler(event("GET", `/v1/files/${created.fileId}/download-url`), ctx("GET", `/v1/files/${created.fileId}/download-url`));
-    expect(res.statusCode).toBe(403);
+    await expect(
+      resumeFilesHandler(event("GET", `/v1/files/${created.fileId}/download-url`), ctx("GET", `/v1/files/${created.fileId}/download-url`))
+    ).rejects.toMatchObject({ statusCode: 403 });
   });
 
   it("owner and TPO can download; assigned recruiter can download; unassigned recruiter denied", async () => {
@@ -136,8 +140,9 @@ describe("resume files handler", () => {
     const recService = new UserService(new InMemoryUserRepository());
     _setResumeFilesHandlerState({ service: recService, verifier: new FakeVerifier(recruiter), files: ownerState.files, profiles: ownerState.profiles, s3: ownerState.s3, access: ownerState.access });
     const recUser = await recService.authenticateAndProvision(recruiter);
-    const denied = await resumeFilesHandler(event("GET", `/v1/files/${created.fileId}/download-url`), ctx("GET", `/v1/files/${created.fileId}/download-url`));
-    expect(denied.statusCode).toBe(403);
+    await expect(
+      resumeFilesHandler(event("GET", `/v1/files/${created.fileId}/download-url`), ctx("GET", `/v1/files/${created.fileId}/download-url`))
+    ).rejects.toMatchObject({ statusCode: 403 });
 
     // assigned recruiter allowed (simulated assignment evidence)
     const fileRec = await ownerState.files.getById(created.fileId);

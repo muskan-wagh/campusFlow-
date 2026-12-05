@@ -185,3 +185,33 @@ Use this log to record what was done per task.
 - **Commands run:** `pnpm --filter @campusflow/contracts build`, `pnpm --filter backend build`, `pnpm --filter backend test`, workspace checks (pending in this run)
 - **Tests/build results:** backend tests pass (4 files, 24 tests). Workspace checks to be recorded after run.
 - **Next task:** Task 3.2 (Resume upload S3 presigned) / Task 3.3 web profile UI (after confirming sequence)
+
+## 2026-12-05 — Task 3.2 Resume upload (S3 presigned, private) (repo-side)
+
+- **Task:** Task 3.2 - Resume upload using S3 presigned URLs
+- **Summary:** Added secure resume upload/download backend flow (repo-side only). Contracts include resume DTOs/constants/validation helpers (PDF/DOCX only, 5 MB max). Backend adds file metadata repository (DynamoDB + in-memory), S3 presign service abstraction (AWS SDK + fake for tests), and authenticated handler endpoints: `POST /v1/files/resume/upload-url` (STUDENT), `POST /v1/files/resume/complete` (STUDENT, HeadObject verification + profile resumeFileId update), `GET /v1/files/{fileId}/download-url` (owner/TPO/assigned-recruiter-with-proven-access only). Local server routes `/v1/files/*`. SAM template includes ResumeFilesFunction with scoped S3 permissions to `resumes/*` and DynamoDB access (no deploy/import performed).
+- **Files changed:** `packages/contracts/src/files.ts`, `packages/contracts/src/index.ts`, `backend/package.json`, `backend/src/lib/config.ts`, `backend/src/services/s3-presign.ts`, `backend/src/repositories/file-repository.ts`, `backend/src/repositories/student-profile-repository.ts`, `backend/src/handlers/resume-files.ts`, `backend/src/handlers/resume-files.test.ts`, `backend/src/local.ts`, `backend/src/index.ts`, `infra/sam/template.yaml`, `docs/api-conventions.md`, `.env.example`, `docs/task-log.md`, `pnpm-lock.yaml`
+- **Commands run:**
+  - `pnpm install --filter backend...` (added @aws-sdk/client-s3 + @aws-sdk/s3-request-presigner; lockfile updated)
+  - `pnpm --filter @campusflow/contracts build`
+  - `pnpm --filter backend build`
+  - `pnpm --filter backend test`
+  - `pnpm typecheck`
+  - `pnpm lint`
+  - `pnpm test`
+  - `pnpm build`
+- **Tests/build results:**
+  - Backend tests: 5 files passed, 30 tests passed (includes new `resume-files.test.ts`: upload URL validation, presign success, complete success/profile update, missing-S3-object failure, unauthorized other-student download denied, owner/TPO download allowed, unassigned recruiter denied, assigned recruiter allowed via access evidence).
+  - Workspace `pnpm typecheck`: pass
+  - Workspace `pnpm lint`: pass (1 pre-existing warning in `frontend-web/src/app/verify-otp/page.tsx`, no errors)
+  - Workspace `pnpm test`: pass (contracts 15 passed, backend 30 passed; web/mobile/tests placeholders)
+  - Workspace `pnpm build`: pass
+- **Manual verification / remaining AWS steps (not performed):**
+  - No AWS resources created/modified/deployed/imported.
+  - Real S3 presigned upload/download not executed against AWS in this run.
+  - SAM deploy/import still blocked/pending explicit approval.
+  - Ensure deployed Documents bucket CORS allows browser PUT/GET/HEAD from approved frontend origins (template has baseline CORS; real deploy/config needed).
+  - Confirm Lambda IAM for resume handler is deployed with scoped `s3:PutObject/GetObject/HeadObject` on `resumes/*` only.
+  - Recruiter download access currently returns deny unless proven applicant/assignment evidence exists (safe default); full recruiter-applicant linkage will be exercised when Tasks 5/6 create application/assignment records.
+- **Issues/notes:** Local server can route resume endpoints, but real presign/headObject calls require AWS credentials and a real bucket. No secrets committed. Existing Cognito group/OTP delivery still not user-tested end-to-end.
+- **Next task:** Task 3.3 (Web student profile) or Task 3.4 per approved sequence.

@@ -59,8 +59,13 @@ export function isAllowedResumeContentType(value: string): value is ResumeConten
 
 export function sanitizeFileName(name: string): string {
   // Keep it simple/safe: remove path separators and control chars, trim, cap length.
-  const cleaned = name
-    .replace(/[\\/\0-\x1f\x7f]/g, " ")
+  const cleaned = Array.from(name)
+    .map((ch) => {
+      const code = ch.charCodeAt(0);
+      if (code < 32 || code === 127 || ch === "\\" || ch === "/") return " ";
+      return ch;
+    })
+    .join("")
     .replace(/\s+/g, " ")
     .trim();
   const fallback = "resume";
