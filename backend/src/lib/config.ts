@@ -12,6 +12,14 @@ export interface AppConfig {
   documentsBucketName: string;
   resumePresignUploadExpiresSeconds: number;
   resumePresignDownloadExpiresSeconds: number;
+  appBaseUrl: string;
+  emailEnabled: boolean;
+  sesFromEmail?: string;
+  razorpayKeyId?: string;
+  razorpayKeySecret?: string;
+  razorpayWebhookSecret?: string;
+  paymentsEnabled: boolean;
+  websocketEndpoint?: string;
 }
 
 function splitCsv(value: string | undefined): string[] {
@@ -40,6 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const uploadExpiry = Number(env.RESUME_PRESIGN_UPLOAD_EXPIRES_SECONDS ?? "300");
   const downloadExpiry = Number(env.RESUME_PRESIGN_DOWNLOAD_EXPIRES_SECONDS ?? "300");
   const documentsBucketRegion = env.DOCUMENTS_BUCKET_REGION ?? env.S3_DOCUMENTS_REGION ?? "ap-southeast-2";
+  const razorpayKeyId = env.RAZORPAY_KEY_ID || undefined;
+  const razorpayKeySecret = env.RAZORPAY_KEY_SECRET || undefined;
   return {
     stage: env.STAGE ?? env.NODE_ENV ?? "local",
     serviceName: env.SERVICE_NAME ?? "campusflow-api",
@@ -54,5 +64,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     documentsBucketName: env.DOCUMENTS_BUCKET_NAME ?? "campusflow-dev-documents-local",
     resumePresignUploadExpiresSeconds: Number.isFinite(uploadExpiry) && uploadExpiry > 0 ? uploadExpiry : 300,
     resumePresignDownloadExpiresSeconds: Number.isFinite(downloadExpiry) && downloadExpiry > 0 ? downloadExpiry : 300,
+    appBaseUrl: env.APP_BASE_URL ?? "http://localhost:3000",
+    emailEnabled: env.EMAIL_ENABLED === "true",
+    sesFromEmail: env.SES_FROM_EMAIL || undefined,
+    razorpayKeyId,
+    razorpayKeySecret,
+    razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET || undefined,
+    paymentsEnabled: env.PAYMENTS_ENABLED !== "false" && Boolean(razorpayKeyId && razorpayKeySecret),
+    websocketEndpoint: env.WEBSOCKET_ENDPOINT || undefined,
   };
 }

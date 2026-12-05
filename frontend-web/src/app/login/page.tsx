@@ -1,14 +1,34 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { friendlyAuthError, isCognitoConfigured, startEmailOtpSignIn, storePendingAuth } from "@/lib/auth";
+import { FormEvent, useState } from "react";
+import { Icon } from "@/components/icon";
+import { Alert } from "@/components/ui";
+import {
+  friendlyAuthError,
+  isCognitoConfigured,
+  isLocalDevAuthEnabled,
+  signInLocalDev,
+  startEmailOtpSignIn,
+  storePendingAuth,
+} from "@/lib/auth";
+import { roleHomePath, type UserRole } from "@/lib/roles";
+
+const LOCAL_ROLES: Array<{ role: UserRole; label: string; description: string }> = [
+  { role: "STUDENT", label: "Student", description: "Drives, applications, offers" },
+  { role: "TPO", label: "TPO", description: "Full placement office access" },
+  { role: "RECRUITER", label: "Recruiter", description: "Assigned drives & candidates" },
+];
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  const [localLoading, setLocalLoading] = useState<UserRole | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const cognitoEnabled = isCognitoConfigured();
+  const localDevEnabled = isLocalDevAuthEnabled();
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -16,10 +36,6 @@ export default function LoginPage() {
     const normalized = email.trim().toLowerCase();
     if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
       setError("Enter a valid email address.");
-      return;
-    }
-    if (!isCognitoConfigured()) {
-      setError("Cognito is not configured. Set NEXT_PUBLIC_COGNITO_CLIENT_ID in frontend-web/.env.local.");
       return;
     }
     setLoading(true);
@@ -34,34 +50,152 @@ export default function LoginPage() {
     }
   }
 
+  function onLocalSignIn(role: UserRole) {
+    setError(null);
+    setLocalLoading(role);
+    try {
+      signInLocalDev(role);
+      router.replace(roleHomePath(role));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to start the local session.");
+      setLocalLoading(null);
+    }
+  }
+
   return (
-    <main style={{ maxWidth: 480, margin: "48px auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
-      <h1 style={{ fontSize: 28, marginBottom: 8 }}>Sign in to CampusFlow</h1>
-      <p style={{ color: "#555", marginBottom: 24 }}>Use your email to receive a one-time code.</p>
-      <form onSubmit={onSubmit}>
-        <label htmlFor="email" style={{ display: "block", marginBottom: 6, fontWeight: 600 }}>Email</label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@college.edu"
-          autoComplete="email"
-          required
-          style={{ width: "100%", padding: 12, fontSize: 16, border: "1px solid #ccc", borderRadius: 8, marginBottom: 16 }}
-        />
-        {error && <div role="alert" style={{ background: "#fff1f0", color: "#a8071a", padding: 12, borderRadius: 8, marginBottom: 16 }}>{error}</div>}
-        <button
-          type="submit"
-          disabled={loading}
-          style={{ width: "100%", padding: 12, fontSize: 16, background: "#1f5eff", color: "white", border: 0, borderRadius: 8, cursor: loading ? "default" : "pointer" }}
-        >
-          {loading ? "Sending code..." : "Send OTP"}
-        </button>
-      </form>
-      <p style={{ marginTop: 16, color: "#666", fontSize: 14 }}>
-        Students can sign in with their email. TPO/Recruiter accounts are provisioned by administrators.
-      </p>
+    <main className="auth-shell">
+      <section className="auth-brand-panel" aria-label="About CampusFlow">
+        <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <span>C</span>
+          </span>
+          <span className="brand-copy">
+            <strong>CampusFlow</strong>
+            <small>Placement OS</small>
+          </span>
+        </Link>
+
+        <div className="auth-brand-copy">
+          <p className="eyebrow" style={{ color: "#a5b4fc" }}>
+            Campus placements, orchestrated
+          </p>
+          <h1>One calm place for every placement conversation.</h1>
+          <p>
+            Students discover and apply to drives. Recruiters move candidates through every round. The
+            placement office sees the whole picture in real time.
+          </p>
+          <ul className="auth-brand-points">
+            <li>
+              <Icon name="check" size={16} /> Verified profiles and transparent eligibility
+            </li>
+            <li>
+              <Icon name="check" size={16} /> A single status trail from application to offer
+            </li>
+            <li>
+              <Icon name="check" size={16} /> Role-scoped access for students, TPOs and recruiters
+            </li>
+          </ul>
+        </div>
+
+        <p className="auth-brand-footer">CampusFlow · Secure placement management</p>
+      </section>
+
+      <section className="auth-panel">
+        <div className="auth-card">
+          <Link href="/" className="auth-back">
+            <Icon name="chevron-left" size={15} /> Back to home
+          </Link>
+          <h2>Welcome back</h2>
+          <p>
+            {cognitoEnabled
+              ? "Sign in with your college email. We’ll send a one-time code."
+              : "Sign in to continue to your placement workspace."}
+          </p>
+
+          {error ? (
+            <div style={{ marginTop: 18 }}>
+              <Alert tone="error" title="Sign-in failed">
+                {error}
+              </Alert>
+            </div>
+          ) : null}
+
+          {cognitoEnabled ? (
+            <>
+              <form className="auth-form" onSubmit={onSubmit}>
+                <div className="field">
+                  <label className="label" htmlFor="email">
+                    College email
+                  </label>
+                  <input
+                    id="email"
+                    className="input"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@college.edu"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+                  {loading ? "Sending code…" : "Send one-time code"}
+                </button>
+              </form>
+              <p className="auth-footer-note">
+                Students can sign in with their email. TPO and recruiter accounts are provisioned by the
+                placement office.
+              </p>
+            </>
+          ) : null}
+
+          {localDevEnabled ? (
+            <>
+              {cognitoEnabled ? (
+                <div className="auth-divider">or</div>
+              ) : null}
+              <div className="auth-dev-card" aria-labelledby="local-dev-heading">
+                <div className="auth-dev-head">
+                  <h3 id="local-dev-heading">Local development sign-in</h3>
+                  <span className="auth-dev-badge">Local only</span>
+                </div>
+                <p className="muted" style={{ fontSize: 12, marginBottom: 12 }}>
+                  Cognito is not configured, so the frontend uses the backend&apos;s local dev tokens.
+                  These sessions never work in a deployed environment.
+                </p>
+                <div className="login-role-grid">
+                  {LOCAL_ROLES.map((option) => (
+                    <button
+                      key={option.role}
+                      type="button"
+                      className="login-role-button"
+                      onClick={() => onLocalSignIn(option.role)}
+                      disabled={localLoading !== null}
+                    >
+                      <strong>{localLoading === option.role ? "Signing in…" : option.label}</strong>
+                      <span>{option.description}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="local-dev-note">
+                  <Icon name="shield" size={15} />
+                  <span>
+                    Uses <span className="mono">Bearer local-*</span> tokens accepted only by the local
+                    backend. Configure <span className="mono">NEXT_PUBLIC_COGNITO_CLIENT_ID</span> to
+                    switch to the real email OTP flow.
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : null}
+
+          {!cognitoEnabled && !localDevEnabled ? (
+            <Alert tone="warning" title="Sign-in is not configured">
+              Set <span className="mono">NEXT_PUBLIC_COGNITO_CLIENT_ID</span> to enable email OTP sign-in.
+            </Alert>
+          ) : null}
+        </div>
+      </section>
     </main>
   );
 }

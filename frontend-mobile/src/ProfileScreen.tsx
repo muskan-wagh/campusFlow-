@@ -1,26 +1,12 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { ApiError, completeResumeUpload, createResumeUploadUrl, getFileDownloadUrl, getStudentProfile, updateStudentProfile, type StudentProfile } from "./api";
+import { loadCachedProfile, saveCachedProfile } from "./offline/service";
 import { normalizeProfilePayload, profileToForm, validateProfileForm, validateResumeFile, type ProfileFormErrors, type ProfileFormState } from "./profile-utils";
 
-const CACHE_FILE = `${FileSystem.documentDirectory ?? ""}student-profile-cache.json`;
-
-async function cacheProfile(profile: StudentProfile) {
-  try { if (FileSystem.documentDirectory) await FileSystem.writeAsStringAsync(CACHE_FILE, JSON.stringify(profile)); } catch { /* cache best-effort */ }
-}
-async function readCachedProfile(): Promise<StudentProfile | null> {
-  try {
-    if (!FileSystem.documentDirectory) return null;
-    const info = await FileSystem.getInfoAsync(CACHE_FILE);
-    if (!info.exists) return null;
-    const raw = await FileSystem.readAsStringAsync(CACHE_FILE);
-    return JSON.parse(raw) as StudentProfile;
-  } catch { return null; }
-}
-
-export function ProfileScreen({ onSignedOut }: { onSignedOut: () => void }) {
+export function ProfileScreen({ onSignedOut, userId }: { onSignedOut: () => void; userId: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -36,11 +22,11 @@ export function ProfileScreen({ onSignedOut }: { onSignedOut: () => void }) {
     try {
       const p = await getStudentProfile();
       setProfile(p); setForm(profileToForm(p)); setOffline(false);
-      await cacheProfile(p);
+      await saveCachedProfile(userId, p);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) { onSignedOut(); return; }
-      const cached = await readCachedProfile();
-      if (cached) { setProfile(cached); setForm(profileToForm(cached)); setOffline(true); setError("Showing cached profile. Connect to refresh or save changes."); }
+      const cached = await loadCachedProfile(userId);
+      if (cached.profile) { setProfile(cached.profile); setForm(profileToForm(cached.profile)); setOffline(true); setError("Showing cached profile. Connect to refresh or save changes."); }
       else setError(e instanceof Error ? e.message : "Failed to load profile.");
     } finally { setLoading(false); }
   }
@@ -61,7 +47,7 @@ export function ProfileScreen({ onSignedOut }: { onSignedOut: () => void }) {
     try {
       const updated = await updateStudentProfile(normalizeProfilePayload(form));
       setProfile(updated); setForm(profileToForm(updated)); setOffline(false);
-      await cacheProfile(updated);
+      await saveCachedProfile(userId, updated);
       setMessage("Profile saved.");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) { onSignedOut(); return; }
@@ -96,7 +82,7 @@ export function ProfileScreen({ onSignedOut }: { onSignedOut: () => void }) {
       await completeResumeUpload({ fileId: presign.fileId });
       const refreshed = await getStudentProfile();
       setProfile(refreshed); setForm(profileToForm(refreshed)); setOffline(false);
-      await cacheProfile(refreshed);
+      await saveCachedProfile(userId, refreshed);
       setMessage("Resume uploaded successfully.");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) { onSignedOut(); return; }

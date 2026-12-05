@@ -1,13 +1,15 @@
 import type { MeResponse, UpdateMeRequest } from "@campusflow/contracts";
 import { CognitoJwtVerifier, type JwtVerifier } from "../auth/jwt";
+import { createDevAwareVerifier } from "../auth/local-dev";
 import { requireActiveUser } from "../auth/rbac";
 import { loadConfig } from "../lib/config";
 import { badRequest } from "../lib/errors";
 import { jsonResponse, parseJsonBody, withHttpLogging } from "../lib/http";
 import type { ApiGatewayHttpEvent, ApiGatewayHttpResult, RequestContext } from "../lib/http";
 import { createDynamoDbDocumentClient } from "../db/dynamodb";
-import { DynamoDbUserRepository, InMemoryUserRepository, type UserRepository } from "../repositories/user-repository";
+import { DynamoDbUserRepository, type UserRepository } from "../repositories/user-repository";
 import { UserService } from "../services/user-service";
+import { isDynamoMode, localRuntime } from "../services/runtime";
 
 let cachedService: UserService | null = null;
 let cachedVerifier: JwtVerifier | null = null;
@@ -19,7 +21,10 @@ function getConfig() {
 function getVerifier(): JwtVerifier {
   if (cachedVerifier) return cachedVerifier;
   const config = getConfig();
-  cachedVerifier = new CognitoJwtVerifier(config);
+  cachedVerifier = createDevAwareVerifier({
+    dynamoMode: isDynamoMode(process.env),
+    createCognitoVerifier: () => new CognitoJwtVerifier(config),
+  });
   return cachedVerifier;
 }
 
@@ -28,13 +33,13 @@ function getService(): UserService {
   const config = getConfig();
   const authStore = (process.env.AUTH_STORE ?? "").toLowerCase();
   let repo: UserRepository;
-  if (authStore === "dynamodb" || (!authStore && process.env.AWS_EXECUTION_ENV)) {
+  if (isDynamoMode(process.env)) {
     const doc = createDynamoDbDocumentClient(config.region);
     repo = new DynamoDbUserRepository(doc, config.tableName);
   } else {
-    // Default to in-memory for local dev unless explicitly configured.
-    repo = new InMemoryUserRepository();
+    repo = localRuntime.users;
   }
+  void authStore;
   cachedService = new UserService(repo);
   return cachedService;
 }

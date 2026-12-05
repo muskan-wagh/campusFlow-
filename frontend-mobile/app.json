@@ -20,6 +20,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7daed004-18dc-497d-a217-518dafc305d7"
+      }
+    },
+    "owner": "muskan16waghs-team"
   }
 }

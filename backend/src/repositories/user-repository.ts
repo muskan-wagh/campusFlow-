@@ -36,6 +36,7 @@ export interface UserRepository {
   createUserIfMissing(input: CreateUserInput): Promise<UserRecord>;
   getStudentProfile(userId: string): Promise<StudentProfileRecord | null>;
   updateUserBasics(userId: string, patch: { name?: string; phone?: string }): Promise<UserRecord>;
+  listUsers(role?: UserRole): Promise<UserRecord[]>;
 }
 
 export class DynamoDbUserRepository implements UserRepository {
@@ -135,6 +136,27 @@ export class DynamoDbUserRepository implements UserRepository {
       }
     }
 
+    try {
+      await this.doc.send(new PutCommand({
+        TableName: this.tableName,
+        Item: {
+          PK: "DIRECTORY#USERS",
+          SK: `USER#${input.role}#${now}#${userId}`,
+          entityType: "USER_DIRECTORY",
+          userId,
+          role: input.role,
+          email: input.email.toLowerCase(),
+          name: input.name ?? "",
+          status: "ACTIVE",
+          createdAt: now,
+          updatedAt: now,
+        },
+        ConditionExpression: "attribute_not_exists(PK) AND attribute_not_exists(SK)",
+      }));
+    } catch (err: unknown) {
+      if (!isConditionalCheckFailed(err)) throw err;
+    }
+
     return toUserRecord(item);
   }
 
@@ -150,6 +172,27 @@ export class DynamoDbUserRepository implements UserRepository {
       createdAt: String(item.createdAt ?? ""),
       updatedAt: String(item.updatedAt ?? ""),
     };
+  }
+
+  async listUsers(role?: UserRole): Promise<UserRecord[]> {
+    const prefix = role ? `USER#${role}#` : "USER#";
+    const users: UserRecord[] = [];
+    let cursor: Record<string, unknown> | undefined;
+    do {
+      const result = await this.doc.send(new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :sk)",
+        ExpressionAttributeValues: { ":pk": "DIRECTORY#USERS", ":sk": prefix },
+        Limit: 100,
+        ExclusiveStartKey: cursor,
+      }));
+      for (const item of result.Items ?? []) {
+        const user = await this.getById(String(item.userId));
+        if (user && (!role || user.role === role)) users.push(user);
+      }
+      cursor = result.LastEvaluatedKey;
+    } while (cursor && users.length < 2000);
+    return users;
   }
 
   async updateUserBasics(userId: string, patch: { name?: string; phone?: string }): Promise<UserRecord> {
@@ -254,6 +297,10 @@ export class InMemoryUserRepository implements UserRepository {
   async getStudentProfile(userId: string): Promise<StudentProfileRecord | null> {
     return this.studentProfiles.get(userId) ?? null;
   }
+  async listUsers(role?: UserRole): Promise<UserRecord[]> {
+    return Array.from(this.usersById.values()).filter((user) => !role || user.role === role);
+  }
+
   async updateUserBasics(userId: string, patch: { name?: string; phone?: string }): Promise<UserRecord> {
     const existing = this.usersById.get(userId);
     if (!existing) throw new Error("User not found");

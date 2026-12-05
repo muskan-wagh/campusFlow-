@@ -1,12 +1,52 @@
 import * as SecureStore from "expo-secure-store";
 
-export type AuthTokens = { accessToken: string; idToken: string; refreshToken?: string; expiresAt: number };
+export type AuthMode = "cognito" | "local-dev";
+export type LocalDevRole = "STUDENT" | "TPO" | "RECRUITER";
+
+export type AuthTokens = {
+  accessToken: string;
+  idToken: string;
+  refreshToken?: string;
+  expiresAt: number;
+  mode?: AuthMode;
+  localRole?: LocalDevRole;
+  email?: string;
+};
 const TOKEN_KEY = "campusflow_auth_tokens";
 
 const region = process.env.EXPO_PUBLIC_COGNITO_REGION || "ap-south-1";
 const clientId = process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID || "";
 
 export function isCognitoConfigured() { return Boolean(clientId); }
+
+/**
+ * Local development tokens are only offered when Cognito is not configured.
+ * The backend accepts these only in its local (non-DynamoDB) mode.
+ */
+export function isLocalDevSignInEnabled() { return !isCognitoConfigured(); }
+
+const LOCAL_DEV_TOKENS: Record<LocalDevRole, string> = {
+  STUDENT: "local-student",
+  TPO: "local-tpo",
+  RECRUITER: "local-recruiter",
+};
+
+export async function signInLocalDev(role: LocalDevRole): Promise<AuthTokens> {
+  if (!isLocalDevSignInEnabled()) {
+    throw new Error("Local development sign-in is only available when Cognito is not configured.");
+  }
+  const token = LOCAL_DEV_TOKENS[role];
+  const tokens: AuthTokens = {
+    accessToken: token,
+    idToken: token,
+    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    mode: "local-dev",
+    localRole: role,
+    email: `${role.toLowerCase()}@campusflow.local`,
+  };
+  await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(tokens));
+  return tokens;
+}
 
 async function cognitoRequest<T>(target: string, body: unknown): Promise<T> {
   const res = await fetch(`https://cognito-idp.${region}.amazonaws.com/`, {
@@ -66,6 +106,8 @@ export async function confirmEmailOtp(email: string, session: string, code: stri
     idToken: result.IdToken,
     refreshToken: result.RefreshToken,
     expiresAt: Date.now() + (result.ExpiresIn ?? 3600) * 1000,
+    mode: "cognito",
+    email: email.trim().toLowerCase(),
   };
   await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(tokens));
   return tokens;
@@ -78,6 +120,9 @@ export async function getTokens(): Promise<AuthTokens | null> {
 }
 export async function getAccessToken(): Promise<string | null> {
   return (await getTokens())?.accessToken ?? null;
+}
+export async function getAuthMode(): Promise<AuthMode | null> {
+  return (await getTokens())?.mode ?? null;
 }
 export async function signOut() {
   await SecureStore.deleteItemAsync(TOKEN_KEY);

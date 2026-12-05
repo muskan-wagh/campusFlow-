@@ -5,6 +5,9 @@ export interface ApiGatewayHttpEvent {
   headers?: Record<string, string | undefined>;
   body?: string;
   isBase64Encoded?: boolean;
+  rawQueryString?: string;
+  queryStringParameters?: Record<string, string | undefined>;
+  pathParameters?: Record<string, string | undefined>;
   requestContext?: {
     requestId?: string;
     stage?: string;

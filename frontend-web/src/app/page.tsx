@@ -1,31 +1,199 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
+
+const FEATURES = [
+  {
+    icon: "briefcase" as const,
+    title: "Drives with clear eligibility",
+    copy: "Students see exactly why a drive is a fit — or what to fix before applying. No guesswork, no lost applications.",
+  },
+  {
+    icon: "users" as const,
+    title: "One candidate timeline",
+    copy: "Review, shortlist, schedule interviews and issue offers from the same place. Every transition is auditable.",
+  },
+  {
+    icon: "chart" as const,
+    title: "Placement intelligence",
+    copy: "Live totals, department participation, top recruiters and monthly momentum for the placement office.",
+  },
+];
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto flex min-h-screen max-w-3xl flex-col items-start justify-center px-6 py-16">
-        <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">
-          Campus Placement Management SaaS
-        </p>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">CampusFlow</h1>
-        <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-600">
-          Sign in with your college email to access placement drives, applications, and role-based dashboards.
-        </p>
-        <div className="mt-8 flex gap-3">
-          <Link href="/login" className="rounded-lg bg-slate-900 px-5 py-3 text-sm font-medium text-white">
+    <main className="marketing">
+      <header className="marketing-nav">
+        <span className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <span>C</span>
+          </span>
+          <span className="brand-copy">
+            <strong>CampusFlow</strong>
+            <small>Placement OS</small>
+          </span>
+        </span>
+        <nav className="marketing-nav-links" aria-label="Main navigation">
+          <a href="#platform">Platform</a>
+          <a href="#roles">For every role</a>
+          <Link href="/login" className="btn btn-primary btn-sm">
             Sign in
           </Link>
-          <Link href="/dashboard" className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-medium text-slate-800">
-            Dashboard
-          </Link>
+        </nav>
+      </header>
+
+      <section className="landing-hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Campus placement management, finally focused</p>
+          <h1>
+            From first application to <span>final offer.</span>
+          </h1>
+          <p>
+            CampusFlow gives students, recruiters and placement officers one shared, real-time view of
+            every drive, interview and offer — without spreadsheets or forwarded emails.
+          </p>
+          <div className="hero-actions">
+            <Link href="/login" className="btn btn-primary">
+              Sign in to CampusFlow <Icon name="arrow-right" size={16} />
+            </Link>
+            <a href="#platform" className="btn btn-secondary">
+              See what&apos;s inside
+            </a>
+          </div>
+          <div className="hero-proof">
+            <div>
+              <strong>3 roles</strong>
+              <span>One workspace</span>
+            </div>
+            <div>
+              <strong>End-to-end</strong>
+              <span>Application to offer</span>
+            </div>
+            <div>
+              <strong>Auditable</strong>
+              <span>Every status change</span>
+            </div>
+          </div>
         </div>
-        <div className="mt-8 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <p className="text-sm font-medium text-slate-800">Authentication</p>
-          <p className="mt-1 text-sm text-slate-600">
-            Cognito email OTP login (Task 2.x). Configure <code>NEXT_PUBLIC_COGNITO_CLIENT_ID</code> to enable real sign-in.
+
+        <div className="hero-visual" aria-hidden="true">
+          <div className="hero-window">
+            <div className="hero-window-bar">
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="hero-window-body">
+              <div className="hero-mini-stats">
+                <div className="hero-mini-stat">
+                  <span>Open drives</span>
+                  <strong>18</strong>
+                </div>
+                <div className="hero-mini-stat">
+                  <span>Applicants</span>
+                  <strong>246</strong>
+                </div>
+                <div className="hero-mini-stat">
+                  <span>Offers</span>
+                  <strong>31</strong>
+                </div>
+              </div>
+              <div className="hero-drive-preview">
+                <div className="hero-drive-row">
+                  <span />
+                  <div>
+                    <strong>Software Engineer — Atlas Labs</strong>
+                    <small>Bengaluru · Full time · Apply by 18 Dec</small>
+                  </div>
+                  <span className="badge badge-emerald">
+                    <span className="badge-dot" /> Eligible
+                  </span>
+                </div>
+                <div className="hero-drive-row">
+                  <span />
+                  <div>
+                    <strong>Product Analyst — Northstar</strong>
+                    <small>Remote · Internship · Apply by 22 Dec</small>
+                  </div>
+                  <span className="badge badge-sky">
+                    <span className="badge-dot" /> Applied
+                  </span>
+                </div>
+                <div className="hero-drive-row">
+                  <span />
+                  <div>
+                    <strong>Data Engineer — Helix</strong>
+                    <small>Hyderabad · Full time · Apply by 28 Dec</small>
+                  </div>
+                  <span className="badge badge-indigo">
+                    <span className="badge-dot" /> Shortlisted
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="hero-float hero-float-one">
+            <span className="hero-float-icon">
+              <Icon name="calendar" size={16} />
+            </span>
+            <div>
+              <strong>Interview scheduled</strong>
+              <small>Tomorrow, 10:30 AM</small>
+            </div>
+          </div>
+          <div className="hero-float hero-float-two">
+            <span className="hero-float-icon">
+              <Icon name="award" size={16} />
+            </span>
+            <div>
+              <strong>Offer issued</strong>
+              <small>Atlas Labs · SDE</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="feature-section" id="platform">
+        <div className="feature-heading">
+          <p className="eyebrow">Built for the whole placement cycle</p>
+          <h2>Less chasing. More placing.</h2>
+          <p>
+            Every role gets a focused workspace, while the placement office keeps the complete picture.
           </p>
         </div>
-      </div>
+        <div className="feature-grid">
+          {FEATURES.map((feature) => (
+            <article className="feature-card" key={feature.title}>
+              <span className="feature-icon">
+                <Icon name={feature.icon} size={19} />
+              </span>
+              <h3>{feature.title}</h3>
+              <p>{feature.copy}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="role-strip" id="roles" aria-label="Role-based access">
+        <div className="role-strip-card">
+          <span>Students</span>
+          <p>Search and filter drives, check eligibility reasons, apply once, and follow every status update.</p>
+        </div>
+        <div className="role-strip-card">
+          <span>Recruiters</span>
+          <p>Work only the drives assigned to you. Review candidates, schedule rounds and issue offers.</p>
+        </div>
+        <div className="role-strip-card">
+          <span>Placement office</span>
+          <p>Manage companies and drives, monitor analytics, approve payments and keep a full audit trail.</p>
+        </div>
+      </section>
+
+      <footer className="landing-footer">
+        <div className="landing-footer-inner">
+          <span>© {new Date().getFullYear()} CampusFlow</span>
+          <span>Secure, role-aware campus placement management.</span>
+        </div>
+      </footer>
     </main>
   );
 }

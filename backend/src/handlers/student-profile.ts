@@ -1,15 +1,17 @@
 import type { StudentProfileCompletion, UpsertStudentProfileRequest } from "@campusflow/contracts";
 import { UserRole } from "@campusflow/contracts";
 import { CognitoJwtVerifier, type JwtVerifier } from "../auth/jwt";
+import { createDevAwareVerifier } from "../auth/local-dev";
 import { requireActiveUser, requireRole } from "../auth/rbac";
 import { loadConfig } from "../lib/config";
 import { badRequest } from "../lib/errors";
 import { jsonResponse, parseJsonBody, withHttpLogging } from "../lib/http";
 import type { ApiGatewayHttpEvent, ApiGatewayHttpResult, RequestContext } from "../lib/http";
 import { createDynamoDbDocumentClient } from "../db/dynamodb";
-import { DynamoDbUserRepository, InMemoryUserRepository, type UserRepository } from "../repositories/user-repository";
+import { DynamoDbUserRepository, type UserRepository } from "../repositories/user-repository";
 import { UserService } from "../services/user-service";
-import { computeCompletion, DynamoDbStudentProfileRepository, InMemoryStudentProfileRepository, validateProfileInput, type StudentProfileRepository } from "../repositories/student-profile-repository";
+import { computeCompletion, DynamoDbStudentProfileRepository, validateProfileInput, type StudentProfileRepository } from "../repositories/student-profile-repository";
+import { isDynamoMode, localRuntime } from "../services/runtime";
 
 let cachedService: UserService | null = null;
 let cachedVerifier: JwtVerifier | null = null;
@@ -18,22 +20,24 @@ let cachedProfiles: StudentProfileRepository | null = null;
 function getConfig() { return loadConfig(process.env); }
 function getVerifier(): JwtVerifier {
   if (cachedVerifier) return cachedVerifier;
-  cachedVerifier = new CognitoJwtVerifier(getConfig());
+  cachedVerifier = createDevAwareVerifier({
+    dynamoMode: isDynamoMode(process.env),
+    createCognitoVerifier: () => new CognitoJwtVerifier(getConfig()),
+  });
   return cachedVerifier;
 }
 function getRepos(): { service: UserService; profiles: StudentProfileRepository } {
   if (cachedService && cachedProfiles) return { service: cachedService, profiles: cachedProfiles };
   const config = getConfig();
-  const authStore = (process.env.AUTH_STORE ?? "").toLowerCase();
   let users: UserRepository;
   let profiles: StudentProfileRepository;
-  if (authStore === "dynamodb" || (!authStore && process.env.AWS_EXECUTION_ENV)) {
+  if (isDynamoMode(process.env)) {
     const doc = createDynamoDbDocumentClient(config.region);
     users = new DynamoDbUserRepository(doc, config.tableName);
     profiles = new DynamoDbStudentProfileRepository(doc, config.tableName);
   } else {
-    users = new InMemoryUserRepository();
-    profiles = new InMemoryStudentProfileRepository();
+    users = localRuntime.users;
+    profiles = localRuntime.profiles;
   }
   cachedService = new UserService(users);
   cachedProfiles = profiles;

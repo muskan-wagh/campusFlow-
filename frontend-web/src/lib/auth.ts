@@ -1,8 +1,15 @@
+import type { UserRole } from "./roles";
+
 export type AuthTokens = {
   accessToken: string;
   idToken: string;
   refreshToken?: string;
   expiresAt: number; // epoch ms
+  /** True when the token was minted by the local development sign-in path. */
+  localDev?: boolean;
+  role?: UserRole;
+  email?: string;
+  name?: string;
 };
 
 type CognitoConfig = {
@@ -22,6 +29,40 @@ export function getCognitoConfig(): CognitoConfig {
 
 export function isCognitoConfigured(): boolean {
   return Boolean(getCognitoConfig().clientId);
+}
+
+/**
+ * LOCAL DEVELOPMENT ONLY. The backend accepts `Bearer local-student`,
+ * `Bearer local-tpo`, and `Bearer local-recruiter` when Cognito/AWS mode is
+ * not configured. This path is hidden whenever a Cognito client ID exists.
+ */
+export function isLocalDevAuthEnabled(): boolean {
+  return !isCognitoConfigured();
+}
+
+const LOCAL_DEV_ROLES: Record<UserRole, string> = {
+  STUDENT: "local-student",
+  TPO: "local-tpo",
+  RECRUITER: "local-recruiter",
+};
+
+export function localDevTokenForRole(role: UserRole): string {
+  return LOCAL_DEV_ROLES[role];
+}
+
+export function signInLocalDev(role: UserRole): AuthTokens {
+  const token = localDevTokenForRole(role);
+  const tokens: AuthTokens = {
+    accessToken: token,
+    idToken: token,
+    expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+    localDev: true,
+    role,
+    email: `${role.toLowerCase()}@campusflow.local`,
+  };
+  storeTokens(tokens);
+  clearPendingAuth();
+  return tokens;
 }
 
 function assertConfigured() {

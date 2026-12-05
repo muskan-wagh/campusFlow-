@@ -43,10 +43,42 @@ Parameters:
     Type: String
     Default: ""
     Description: Placeholder. Cognito issuer URL (set in Task 2.1).
+  AppBaseUrl:
+    Type: String
+    Default: "http://localhost:3000"
+    Description: Public web URL used in notification emails/deep links.
+  EmailEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Send SES emails when true (requires verified SES identity and production access for arbitrary recipients).
+  SesFromEmail:
+    Type: String
+    Default: ""
+    Description: Verified SES sender address. Required when EmailEnabled=true.
+  PaymentsEnabled:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Enable Razorpay test-mode order creation. Job applications never depend on payment.
+  RazorpayKeyId:
+    Type: String
+    Default: ""
+    Description: Razorpay test-mode key id (public). Leave empty to disable payments.
+  RazorpayKeySecret:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Razorpay test-mode key secret. Supply at deploy time; never commit.
+  RazorpayWebhookSecret:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Razorpay webhook signing secret. Supply at deploy time; never commit.
 
 Globals:
   Function:
-    Runtime: nodejs20.x
+    Runtime: nodejs24.x
     Timeout: 10
     MemorySize: 256
     Architectures:
@@ -89,7 +121,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub "${AppName}-${Stage}-health"
-      CodeUri: ../../backend
+      CodeUri: ../../backend/dist-lambda
       Handler: health.handler
       Description: CampusFlow health endpoint (GET /v1/health)
       Events:
@@ -104,14 +136,6 @@ Resources:
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/health.ts
 
   HealthFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -344,8 +368,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub "${AppName}-${Stage}-me"
-      CodeUri: ../../backend
-      Handler: src/handlers/me.handler
+      CodeUri: ../../backend/dist-lambda
+      Handler: me.handler
       Description: CampusFlow current-user endpoint (GET/PATCH /v1/me)
       Environment:
         Variables:
@@ -381,14 +405,6 @@ Resources:
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/me.ts
 
   MeFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -419,8 +435,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub "${AppName}-${Stage}-student-profile"
-      CodeUri: ../../backend
-      Handler: src/handlers/student-profile.handler
+      CodeUri: ../../backend/dist-lambda
+      Handler: student-profile.handler
       Description: CampusFlow student profile endpoint (GET/PUT /v1/students/me/profile)
       Environment:
         Variables:
@@ -462,21 +478,13 @@ Resources:
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/student-profile.ts
 
   ResumeFilesFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub "${AppName}-${Stage}-resume-files"
-      CodeUri: ../../backend
-      Handler: src/handlers/resume-files.handler
+      CodeUri: ../../backend/dist-lambda
+      Handler: resume-files.handler
       Description: CampusFlow resume upload/download presign endpoints
       Environment:
         Variables:
@@ -525,14 +533,6 @@ Resources:
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
-    Metadata:
-      BuildMethod: esbuild
-      BuildProperties:
-        Minify: true
-        Target: es2022
-        Sourcemap: true
-        EntryPoints:
-          - src/handlers/resume-files.ts
 
   ResumeFilesFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -558,6 +558,216 @@ Resources:
       Threshold: 1
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
+
+  # ---------------------------------------------------------------------------
+  # Core API: companies, recruiters, drives, applications, interviews, offers,
+  # notifications, payments, analytics, audit. One Lambda keeps domain logic
+  # consistent; API Gateway routes specific paths to the older functions above.
+  # ---------------------------------------------------------------------------
+  CoreApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AppName}-${Stage}-core-api"
+      CodeUri: ../../backend/dist-lambda
+      Handler: core-api.handler
+      Description: CampusFlow placement core API (/v1/*)
+      Timeout: 20
+      MemorySize: 512
+      Environment:
+        Variables:
+          STAGE: !Ref Stage
+          SERVICE_NAME: campusflow-api
+          TABLE_NAME: !Sub "${AppName}-${Stage}"
+          AUTH_STORE: dynamodb
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
+          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
+          DOCUMENTS_BUCKET_REGION: !Ref DocumentsBucketRegion
+          APP_BASE_URL: !Ref AppBaseUrl
+          CORS_ALLOWED_ORIGINS: !Join [",", !Ref CorsAllowedOrigins]
+          EMAIL_ENABLED: !Ref EmailEnabled
+          SES_FROM_EMAIL: !Ref SesFromEmail
+          PAYMENTS_ENABLED: !Ref PaymentsEnabled
+          RAZORPAY_KEY_ID: !Ref RazorpayKeyId
+          RAZORPAY_KEY_SECRET: !Ref RazorpayKeySecret
+          RAZORPAY_WEBHOOK_SECRET: !Ref RazorpayWebhookSecret
+          WEBSOCKET_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
+      Events:
+        CoreAny:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: ANY
+            Path: /v1/{proxy+}
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:HeadObject
+              Resource:
+                - !Sub "arn:aws:s3:::${DocumentsBucketName}/resumes/*"
+                - !Sub "arn:aws:s3:::${DocumentsBucketName}/offers/*"
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendEmailMessage
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - execute-api:ManageConnections
+              Resource:
+                - !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${Stage}/POST/@connections/*"
+      Tags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+
+  CoreApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppName}-${Stage}-core-api"
+      RetentionInDays: 14
+
+  CoreApiFunctionErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${Stage}-core-api-errors"
+      AlarmDescription: "Core API Lambda errors >= 1 in 5 minutes"
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CoreApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  # ---------------------------------------------------------------------------
+  # WebSocket API for in-app notification updates ($connect/$disconnect only).
+  # Clients connect with ?token=<Cognito access token>; the Lambda stores the
+  # connection id and the core API publishes via postToConnection.
+  # ---------------------------------------------------------------------------
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "${AppName}-${Stage}-ws"
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: "$request.body.action"
+      Tags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+
+  WsConnectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AppName}-${Stage}-ws-connect"
+      CodeUri: ../../backend/dist-lambda
+      Handler: ws.handler
+      Description: CampusFlow WebSocket connect/disconnect handler
+      Timeout: 10
+      Environment:
+        Variables:
+          STAGE: !Ref Stage
+          TABLE_NAME: !Sub "${AppName}-${Stage}"
+          AUTH_STORE: dynamodb
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
+          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
+      Tags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+
+  WsConnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsConnectFunction.Arn}/invocations"
+
+  WsConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: "$connect"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${WsConnectIntegration}"
+
+  WsDisconnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsConnectFunction.Arn}/invocations"
+
+  WsDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: "$disconnect"
+      AuthorizationType: NONE
+      Target: !Sub "integrations/${WsDisconnectIntegration}"
+
+  WsConnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsConnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${Stage}/$connect"
+
+  WsDisconnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsConnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/${Stage}/$disconnect"
+
+  WsDeployment:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn:
+      - WsConnectRoute
+      - WsDisconnectRoute
+    Properties:
+      ApiId: !Ref WebSocketApi
+
+  WsStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WebSocketApi
+      StageName: !Ref Stage
+      DeploymentId: !Ref WsDeployment
+      AutoDeploy: true
 
   Api5xxAlarm:
     Type: AWS::CloudWatch::Alarm
@@ -612,3 +822,12 @@ Outputs:
   CognitoIssuerUrl:
     Description: Cognito JWT issuer URL
     Value: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+  CoreApiFunctionName:
+    Description: Core placement API Lambda function name
+    Value: !Ref CoreApiFunction
+  WebSocketApiId:
+    Description: WebSocket API id for realtime notifications
+    Value: !Ref WebSocketApi
+  WebSocketEndpoint:
+    Description: WebSocket stage endpoint (clients append ?token=<access token>)
+    Value: !Sub "wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
