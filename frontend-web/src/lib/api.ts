@@ -41,6 +41,102 @@ export type MeResponse = {
   studentProfile?: { completionPercentage: number; resumeUploaded: boolean };
 };
 
+export type StudentProfile = {
+  userId: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  department: string;
+  graduationYear: number | null;
+  cgpa: number | null;
+  skills: string[];
+  resumeFileId?: string;
+  completionPercentage: number;
+  updatedAt: string;
+};
+
+export type StudentProfileCompletion = {
+  userId: string;
+  completionPercentage: number;
+  missingFields: string[];
+};
+
+export type UpsertStudentProfileRequest = {
+  fullName?: string;
+  phone?: string;
+  department?: string;
+  graduationYear?: number;
+  cgpa?: number;
+  skills?: string[];
+};
+
+export type ResumeUploadUrlResponse = {
+  fileId: string;
+  uploadUrl: string;
+  method: "PUT";
+  expiresInSeconds: number;
+  requiredHeaders: Record<string, string>;
+  maxSizeBytes: number;
+  allowedContentTypes: readonly string[];
+};
+
+export type ResumeFileView = {
+  fileId: string;
+  ownerId: string;
+  kind: "RESUME";
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  status: "PENDING_UPLOAD" | "UPLOADED";
+};
+
+export type CompleteResumeUploadResponse = {
+  file: ResumeFileView;
+  profileResumeFileId: string;
+};
+
+export type FileDownloadUrlResponse = {
+  fileId: string;
+  downloadUrl: string;
+  expiresInSeconds: number;
+  fileName: string;
+  contentType: string;
+};
+
 export function getMe() {
   return apiFetch<MeResponse>("/me");
+}
+
+export function getStudentProfile() {
+  return apiFetch<StudentProfile>("/students/me/profile");
+}
+
+export function updateStudentProfile(payload: UpsertStudentProfileRequest) {
+  return apiFetch<StudentProfile>("/students/me/profile", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getStudentProfileCompletion() {
+  return apiFetch<StudentProfileCompletion>("/students/me/profile/completion");
+}
+
+export function createResumeUploadUrl(payload: { fileName: string; contentType: string; sizeBytes: number }) {
+  return apiFetch<ResumeUploadUrlResponse>("/files/resume/upload-url", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function completeResumeUpload(payload: { fileId: string }) {
+  return apiFetch<CompleteResumeUploadResponse>("/files/resume/complete", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getFileDownloadUrl(fileId: string) {
+  return apiFetch<FileDownloadUrlResponse>(`/files/${encodeURIComponent(fileId)}/download-url`);
 }

@@ -231,3 +231,18 @@ Use this log to record what was done per task.
 - **Files changed:** `backend/src/lib/config.ts`, `backend/src/lib/config.test.ts`, `backend/src/handlers/resume-files.ts`, `backend/src/handlers/resume-files.test.ts`, `infra/sam/template.yaml`, `infra/sam/params/dev.json`, `infra/sam/params/demo.json`, `infra/sam/samconfig.toml`, `infra/sam/README.md`, `.env.example`, `docs/deployment.md`, `docs/run-local.md`, `docs/task-log.md`
 - **Tests/checks:** `pnpm --filter backend test` (6 files, 36 tests passed), `pnpm typecheck`, `pnpm lint` (0 errors, 1 pre-existing warning), `pnpm test` (contracts 15 + backend 36 passed), `pnpm build` pass.
 - **Manual AWS Console steps remaining:** verify bucket is private (Block Public Access ON), encryption/versioning as required, CORS allows PUT/GET/HEAD from approved frontend origins, IAM role/policy for Lambda allows only scoped `resumes/*` actions when deployed; no deploy performed.
+
+## 2026-12-05 — Task 3.3 Web student profile pages
+
+- **Task:** Task 3.3 - Web student profile pages
+- **Summary:** Added student profile page at `/student/profile` (Next.js web) using existing backend APIs/contracts. Includes auth guard (login redirect), STUDENT role guard, profile load/edit/save via `GET/PUT /v1/students/me/profile`, completion percentage display, client-side validation, loading/error/success states, and resume upload/download flow via presigned URL endpoints (`/v1/files/resume/upload-url`, `/v1/files/resume/complete`, `/v1/files/{fileId}/download-url`) with file type/size checks and upload progress. Added dashboard link for students.
+- **Files changed:** `frontend-web/src/lib/api.ts`, `frontend-web/src/app/dashboard/page.tsx`, `frontend-web/src/app/student/profile/page.tsx`, `frontend-web/src/app/student/profile/profile-utils.ts`, `frontend-web/src/app/student/profile/profile-utils.test.ts`, `frontend-web/src/app/student/profile/profile-page.test.tsx`, `frontend-web/vitest.config.ts`, `frontend-web/src/test/setup.ts`, `frontend-web/package.json`, `docs/task-log.md`, `pnpm-lock.yaml`
+- **Commands run:** `pnpm --filter frontend-web test`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`
+- **Tests/build results:**
+  - Frontend web tests: 2 files passed, 8 tests passed (profile form validation/payload normalization/resume file validation + profile page render/validation/save/role-guard).
+  - Workspace `pnpm typecheck`: pass
+  - Workspace `pnpm lint`: pass (0 errors; 1 pre-existing warning in `frontend-web/src/app/verify-otp/page.tsx`)
+  - Workspace `pnpm test`: pass (contracts 15, backend 36, frontend-web 8)
+  - Workspace `pnpm build`: pass
+- **Manual verification (remaining):** Real login + profile save against deployed/local API with real Cognito; real S3 resume upload/download in browser (bucket CORS must allow approved origin + PUT/GET/HEAD); confirm responsive layout on mobile/tablet/desktop.
+- **Issues/notes:** No AWS resources created/modified/deployed. No mock-only backend logic added. Resume upload uses real presigned URL flow but requires real AWS bucket/CORS/IAM/credentials in environment.

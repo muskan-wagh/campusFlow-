@@ -45,8 +45,13 @@ function DashboardInner() {
           {me.studentProfile && (
             <p><strong>Profile completion:</strong> {me.studentProfile.completionPercentage}% {me.studentProfile.resumeUploaded ? "(resume uploaded)" : "(no resume)"}</p>
           )}
+          {me.user.role === "STUDENT" && (
+            <p style={{ marginTop: 16 }}>
+              <a href="/student/profile" style={{ color: "#1f5eff", fontWeight: 600 }}>Go to My Profile →</a>
+            </p>
+          )}
           <p style={{ marginTop: 16, color: "#666" }}>
-            Role shell placeholder ({me.user.role || roleHint}). Feature screens will be added in subsequent tasks.
+            Role shell ({me.user.role || roleHint}). More role-specific screens will be added in subsequent tasks.
           </p>
         </div>
       )}
