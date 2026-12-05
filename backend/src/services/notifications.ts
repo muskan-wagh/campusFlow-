@@ -211,7 +211,10 @@ export interface EmailService {
 
 export class LogEmailService implements EmailService {
   async send(message: EmailMessage): Promise<void> {
-    logger.info("email.disabled", { to: message.to, subject: message.subject });
+    // Email delivery is disabled by default (zero-cost mode). Never log the raw
+    // recipient address; mask it so logs stay useful without storing PII.
+    const masked = message.to.replace(/^(.)[^@]*(@.*)$/, "$1***$2");
+    logger.info("email.disabled", { to: masked, subject: message.subject });
   }
 }
 
