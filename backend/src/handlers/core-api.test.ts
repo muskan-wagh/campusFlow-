@@ -279,4 +279,26 @@ describe("core API", () => {
     const payments = await call("local-student", "GET", "/v1/payments/me");
     expect(payments.body.items).toHaveLength(0);
   });
+
+  it("accepts signed Razorpay webhooks exactly once and rejects bad signatures", async () => {
+    await setupRecruiterStudent(true);
+    const order = await call("local-student", "POST", "/v1/payments/orders", { purpose: "WORKSHOP_FEE" });
+    expect(order.status).toBe(201);
+    const body = {
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_wh_http", order_id: order.body.razorpayOrderId, amount: order.body.amountMinor } } },
+    };
+    const headers = { "x-razorpay-signature": "whsec_test", "x-razorpay-event-id": "evt_http_1" };
+    const first = await call(undefined, "POST", "/v1/payments/webhook", body, headers);
+    expect(first.status).toBe(200);
+    expect(first.body.processed).toBe(true);
+    const duplicate = await call(undefined, "POST", "/v1/payments/webhook", body, headers);
+    expect(duplicate.body.processed).toBe(false);
+    const payment = await call("local-student", "GET", `/v1/payments/${order.body.paymentId}`);
+    expect(payment.body.status).toBe("CAPTURED");
+
+    const bad = await call(undefined, "POST", "/v1/payments/webhook", body, { "x-razorpay-signature": "nope", "x-razorpay-event-id": "evt_http_2" });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe("INVALID_WEBHOOK_SIGNATURE");
+  });
 });
