@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { confirmEmailOtp, friendlyAuthError, getAccessToken, isCognitoConfigured, signOut, startEmailOtpSignIn } from "./src/auth";
 import { getMe, type MeResponse } from "./src/api";
-import { ProfileScreen } from "./src/ProfileScreen";
+import { HomeShell } from "./src/HomeShell";
 
-type Screen = "loading" | "login" | "otp" | "app" | "profile";
+type Screen = "loading" | "login" | "otp" | "app";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("loading");
@@ -73,6 +73,15 @@ export default function App() {
     return <SafeAreaView style={styles.container}><ActivityIndicator /><Text style={styles.muted}>Loading session...</Text></SafeAreaView>;
   }
 
+  if (screen === "app" && me) {
+    return (
+      <>
+        <HomeShell me={me} onSignedOut={() => void onLogout()} />
+        <StatusBar style="auto" />
+      </>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -109,32 +118,6 @@ export default function App() {
             </View>
           </View>
         )}
-
-        {screen === "app" && me && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Signed in</Text>
-            <Text style={styles.line}><Text style={styles.bold}>Email: </Text>{me.user.email}</Text>
-            <Text style={styles.line}><Text style={styles.bold}>Role: </Text>{me.user.role}</Text>
-            <Text style={styles.line}><Text style={styles.bold}>User ID: </Text>{me.user.userId}</Text>
-            {me.studentProfile ? (
-              <Text style={styles.line}><Text style={styles.bold}>Profile: </Text>{me.studentProfile.completionPercentage}% complete</Text>
-            ) : null}
-            {me.user.role === "STUDENT" ? (
-              <Pressable style={styles.button} onPress={() => setScreen("profile")}><Text style={styles.buttonText}>My Profile</Text></Pressable>
-            ) : null}
-            <Text style={styles.muted}>More role-specific screens will be added in subsequent tasks.</Text>
-            <Pressable style={styles.secondaryButton} onPress={onLogout}><Text>Log out</Text></Pressable>
-          </View>
-        )}
-
-        {screen === "profile" && me?.user.role === "STUDENT" && (
-          <View style={{ gap: 12 }}>
-            <Pressable style={styles.secondaryButton} onPress={() => { setScreen("app"); void getMe().then(setMe).catch(() => {}); }}>
-              <Text>← Back to dashboard</Text>
-            </Pressable>
-            <ProfileScreen onSignedOut={() => { void onLogout(); }} />
-          </View>
-        )}
       </ScrollView>
       <StatusBar style="auto" />
     </SafeAreaView>
@@ -152,11 +135,9 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: "#cbd5e1", borderRadius: 10, padding: 12, fontSize: 16, backgroundColor: "white" },
   button: { backgroundColor: "#1f5eff", padding: 14, borderRadius: 10, alignItems: "center", marginTop: 4 },
   buttonText: { color: "white", fontWeight: "600", fontSize: 16 },
-  secondaryButton: { padding: 12, borderRadius: 10, borderWidth: 1, borderColor: "#cbd5e1", alignItems: "center", marginTop: 4 },
+  secondaryButton: { padding: 12, borderRadius: 10, borderWidth: 1, borderColor: "#cbd5e1", alignItems: "center", marginTop: 4, flex: 1 },
   row: { flexDirection: "row", gap: 12 },
   error: { color: "#b91c1c", backgroundColor: "#fef2f2", padding: 10, borderRadius: 8 },
   info: { color: "#166534", backgroundColor: "#f0fdf4", padding: 10, borderRadius: 8 },
   muted: { color: "#64748b", marginTop: 4 },
-  line: { fontSize: 15, color: "#0f172a", marginBottom: 4 },
-  bold: { fontWeight: "600" },
 });
