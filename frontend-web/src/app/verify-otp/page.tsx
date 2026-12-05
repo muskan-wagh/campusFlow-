@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { Icon } from "@/components/icon";
 import { Alert } from "@/components/ui";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/lib/auth";
 import { getMe } from "@/lib/api";
 import { roleHomePath } from "@/lib/roles";
+import { posthogAppLogger } from "@/lib/posthog-logs";
 
 export default function VerifyOtpPage() {
   const router = useRouter();
@@ -45,6 +47,16 @@ export default function VerifyOtpPage() {
     try {
       await confirmEmailOtp(email, session, code);
       const me = await getMe();
+      const userId = me.user.userId.trim();
+      if (userId) {
+        posthog.identify(userId, {
+          email: me.user.email,
+          name: me.user.name,
+          role: me.user.role,
+        });
+      }
+      posthog.capture("email_otp_verified", { role: me.user.role });
+      posthogAppLogger.info("email OTP sign-in verified", { authentication_method: "email_otp" });
       router.replace(roleHomePath(me.user.role));
     } catch (err) {
       setError(friendlyAuthError(err));

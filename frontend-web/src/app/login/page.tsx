@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import posthog from "posthog-js";
 import { Icon } from "@/components/icon";
 import { Alert } from "@/components/ui";
 import {
@@ -14,6 +15,7 @@ import {
   storePendingAuth,
 } from "@/lib/auth";
 import { roleHomePath, type UserRole } from "@/lib/roles";
+import { posthogAppLogger } from "@/lib/posthog-logs";
 
 const LOCAL_ROLES: Array<{ role: UserRole; label: string; description: string }> = [
   { role: "STUDENT", label: "Student", description: "Drives, applications, offers" },
@@ -41,6 +43,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const { session } = await startEmailOtpSignIn(normalized);
+      posthog.capture("email_otp_requested");
+      posthogAppLogger.info("email OTP sign-in requested", { authentication_method: "email_otp" });
       storePendingAuth(normalized, session);
       router.push("/verify-otp");
     } catch (err) {

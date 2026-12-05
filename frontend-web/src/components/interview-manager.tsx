@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import posthog from "posthog-js";
 import {
   updateInterview,
   type InterviewRoundStatus,
@@ -46,6 +47,7 @@ export function InterviewManager({
     try {
       const updated = await updateInterview(interview.roundId, { status });
       onUpdated(updated);
+      posthog.capture("interview_status_updated", { status });
     } catch (err) {
       setError(errorMessage(err, "Unable to update this interview."));
     } finally {
@@ -63,6 +65,10 @@ export function InterviewManager({
     try {
       const updated = await updateInterview(interview.roundId, payload);
       onUpdated(updated);
+      posthog.capture("interview_feedback_saved", {
+        has_rating: Boolean(rating),
+        outcome: outcome || "unchanged",
+      });
       setFeedbackOpen(false);
       if (outcome && onApplicationChanged) onApplicationChanged();
     } catch (err) {

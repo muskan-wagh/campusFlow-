@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { getAccessToken, signOut as clearSession } from "@/lib/auth";
 import { ApiError, getMe, type MeResponse } from "@/lib/api";
 import { errorMessage } from "@/lib/ui-errors";
@@ -32,10 +33,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const response = await getMe();
+      const userId = response.user.userId.trim();
+      if (userId) {
+        posthog.identify(userId, {
+          email: response.user.email,
+          name: response.user.name,
+          role: response.user.role,
+        });
+      }
       setMe(response);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearSession();
+        posthog.reset();
         router.replace("/login");
         return;
       }
@@ -51,6 +61,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function onUnauthorized() {
+      posthog.reset();
+      setMe(null);
       router.replace("/login");
     }
     window.addEventListener("campusflow:unauthorized", onUnauthorized);
@@ -59,6 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     clearSession();
+    posthog.reset();
     setMe(null);
     router.replace("/login");
   }, [router]);

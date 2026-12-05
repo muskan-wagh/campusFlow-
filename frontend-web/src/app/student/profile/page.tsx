@@ -2,7 +2,9 @@
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getAccessToken, signOut } from "@/lib/auth";
+import posthog from "posthog-js";
+import { getAccessToken } from "@/lib/auth";
+import { useSession } from "@/components/session";
 import {
   ApiError,
   completeResumeUpload,
@@ -54,6 +56,7 @@ function uploadFileToPresignedUrl(url: string, file: File, headers: Record<strin
 
 export default function StudentProfilePage() {
   const router = useRouter();
+  const { signOut } = useSession();
   const didInit = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,7 +93,7 @@ export default function StudentProfilePage() {
         setLoading(false);
       }
     })();
-  }, [router]);
+  }, [router, signOut]);
 
   const completion = profile?.completionPercentage ?? 0;
   const completionLabel = useMemo(() => {
@@ -116,6 +119,7 @@ export default function StudentProfilePage() {
       const updated = await updateStudentProfile(normalizeProfilePayload(form));
       setProfile(updated);
       setForm(toForm(updated));
+      posthog.capture("student_profile_saved", { completion_percentage: updated.completionPercentage });
       setSuccess("Profile saved successfully.");
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) { signOut(); router.replace("/login"); return; }
@@ -150,6 +154,7 @@ export default function StudentProfilePage() {
       const refreshed = await getStudentProfile();
       setProfile(refreshed);
       setForm(toForm(refreshed));
+      posthog.capture("resume_uploaded", { file_type: file.type, replaced_existing_resume: Boolean(profile?.resumeFileId) });
       setResumeMessage(`Resume uploaded: ${completed.file.fileName}`);
       setResumeProgress(100);
     } catch (err) {

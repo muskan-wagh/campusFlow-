@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import posthog from "posthog-js";
 import {
   completeOfferUpload,
   createOfferUploadUrl,
@@ -95,6 +96,7 @@ export function CandidateDetail({
       else if (action.endpoint === "select") updated = await selectApplication(applicationId, note);
       else updated = await updateApplicationStatus(applicationId, { status: action.status, note });
       setApplication(updated);
+      posthog.capture("application_status_updated", { status: action.status, action: action.endpoint });
       setSuccess(`Application moved to ${action.status.replaceAll("_", " ").toLowerCase()}.`);
       setActionState(null);
       setActionNote("");
@@ -498,6 +500,11 @@ function ScheduleInterviewModal({
         ...(meetingLink.trim() ? { meetingLink: meetingLink.trim() } : {}),
         ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
       });
+      posthog.capture("interview_scheduled", {
+        has_meeting_link: Boolean(meetingLink.trim()),
+        has_location: Boolean(location.trim()),
+        has_end_time: Boolean(scheduledEndAt),
+      });
       onScheduled();
     } catch (err) {
       setError(errorMessage(err, "Unable to schedule the interview."));
@@ -617,6 +624,7 @@ function IssueOfferModal({
         currency: currency.trim() || "INR",
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
+      posthog.capture("offer_issued", { has_title: Boolean(title.trim()), has_compensation: Boolean(ctc.trim()) });
       onIssued(issued);
     } catch (err) {
       setError(errorMessage(err, "Unable to issue the offer."));
@@ -694,6 +702,7 @@ function OfferPanel({
     try {
       const updated = await updateOfferStatus(offer.offerId, "WITHDRAWN");
       onChange(updated);
+      posthog.capture("offer_withdrawn");
       setSuccess("Offer withdrawn.");
     } catch (err) {
       setError(errorMessage(err, "Unable to withdraw the offer."));
@@ -731,6 +740,7 @@ function OfferPanel({
       if (!upload.ok) throw new Error(`Upload failed (${upload.status}).`);
       const updated = await completeOfferUpload(offer.offerId, presigned.fileId);
       onChange(updated);
+      posthog.capture("offer_letter_uploaded", { file_type: file.type });
       setSuccess("Offer letter uploaded.");
     } catch (err) {
       setError(errorMessage(err, "Unable to upload the offer letter."));
