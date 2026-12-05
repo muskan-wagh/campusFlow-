@@ -1,0 +1,56 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DynamoDbIntegrationDataPlane",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:BatchGetItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:ConditionCheckItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:245530645972:table/CampusFlow-dev",
+        "arn:aws:dynamodb:ap-south-1:245530645972:table/CampusFlow-dev/index/*"
+      ]
+    },
+    {
+      "Sid": "DocumentsBucketIntegrationObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload"
+      ],
+      "Resource": [
+        "arn:aws:s3:::campusflow-dev-documents-muskan/resumes/*",
+        "arn:aws:s3:::campusflow-dev-documents-muskan/offers/*"
+      ]
+    },
+    {
+      "Sid": "CognitoIntegrationTestUsersOnly",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:AdminDeleteUser",
+        "cognito-idp:AdminGetUser",
+        "cognito-idp:AdminAddUserToGroup",
+        "cognito-idp:AdminRemoveUserFromGroup",
+        "cognito-idp:AdminListGroupsForUser",
+        "cognito-idp:AdminSetUserPassword",
+        "cognito-idp:ListUsers",
+        "cognito-idp:ListGroups"
+      ],
+      "Resource": [
+        "arn:aws:cognito-idp:ap-southeast-2:245530645972:userpool/ap-southeast-2_zw9E6Z13B",
+        "arn:aws:cognito-idp:ap-southeast-2:245530645972:userpool/ap-southeast-2_zw9E6Z13B/*"
+      ]
+    }
+  ]
+}

@@ -3,10 +3,12 @@
     "AppName": "CampusFlow",
     "Stage": "dev",
     "CorsAllowedOrigins": "http://localhost:3000,http://localhost:3010",
-    "CognitoUserPoolId": "",
-    "CognitoUserPoolClientId": "",
-    "CognitoJwtIssuer": "",
+    "CognitoUserPoolId": "ap-southeast-2_zw9E6Z13B",
+    "CognitoUserPoolClientId": "4b8civ9f1e403i2ntprfq73r5v",
+    "CognitoJwtIssuer": "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B",
     "DocumentsBucketName": "campusflow-dev-documents-muskan",
-    "DocumentsBucketRegion": "ap-southeast-2"
+    "DocumentsBucketRegion": "ap-southeast-2",
+    "CognitoRegion": "ap-southeast-2",
+    "CognitoMobileClientId": "1ojrtiqjd91e4ge4iv6mj8vf8d"
   }
 }

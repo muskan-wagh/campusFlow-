@@ -34,4 +34,16 @@ describe("loadConfig", () => {
     } as NodeJS.ProcessEnv);
     expect(override.sesRegion).toBe("us-east-1");
   });
+
+  it("keeps DynamoDB, Cognito and S3 regions separate and derives the issuer from the pool", () => {
+    const cfg = loadConfig({
+      AWS_REGION: "ap-south-1",
+      COGNITO_USER_POOL_ID: "ap-southeast-2_zw9E6Z13B",
+      DOCUMENTS_BUCKET_REGION: "ap-southeast-2",
+    } as NodeJS.ProcessEnv);
+    expect(cfg.region).toBe("ap-south-1");
+    expect(cfg.cognitoRegion).toBe("ap-southeast-2");
+    expect(cfg.documentsBucketRegion).toBe("ap-southeast-2");
+    expect(cfg.cognitoIssuer).toBe("https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B");
+  });
 });

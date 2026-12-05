@@ -31,18 +31,26 @@ Parameters:
     Type: String
     Default: ap-southeast-2
     Description: AWS region of the existing documents S3 bucket (DynamoDB may be in a different region).
+  CognitoRegion:
+    Type: String
+    Default: ap-southeast-2
+    Description: Region of the EXISTING Cognito User Pool (Sydney). Never create a second pool.
   CognitoUserPoolId:
     Type: String
-    Default: ""
-    Description: Placeholder. Existing/created Cognito User Pool ID (set in Task 2.1).
+    Default: ap-southeast-2_zw9E6Z13B
+    Description: Existing Cognito User Pool ID (public identifier, not a secret).
   CognitoUserPoolClientId:
     Type: String
-    Default: ""
-    Description: Placeholder. Cognito app client ID (set in Task 2.1).
+    Default: 4b8civ9f1e403i2ntprfq73r5v
+    Description: Existing Cognito web app client ID (no secret).
+  CognitoMobileClientId:
+    Type: String
+    Default: 1ojrtiqjd91e4ge4iv6mj8vf8d
+    Description: Existing Cognito mobile app client ID (no secret).
   CognitoJwtIssuer:
     Type: String
     Default: ""
-    Description: Placeholder. Cognito issuer URL (set in Task 2.1).
+    Description: Optional explicit issuer. When empty the backend derives https://cognito-idp.<CognitoRegion>.amazonaws.com/<CognitoUserPoolId>.
   AppBaseUrl:
     Type: String
     Default: "http://localhost:3000"
@@ -75,6 +83,9 @@ Parameters:
     Default: ""
     NoEcho: true
     Description: Razorpay webhook signing secret. Supply at deploy time; never commit.
+
+Conditions:
+  HasExplicitIssuer: !Not [!Equals [!Ref CognitoJwtIssuer, ""]]
 
 Globals:
   Function:
@@ -256,114 +267,14 @@ Resources:
       TreatMissingData: notBreaching
 
   # ---------------------------------------------------------------------------
-  # Cognito (Task 2.1) - repo-side IaC prep / existing manual resources.
-  # IMPORTANT: User Pool and web/mobile app clients were created manually in AWS Console
-  # (Cognito region: ap-southeast-2; DynamoDB remains ap-south-1).
-  # DO NOT deploy/create/import/delete/modify Cognito resources without explicit approval.
-  # Deploying this template as-is would attempt to CREATE new Cognito resources (duplicates) -
-  # avoid until a reviewed import/parameter strategy is approved.
-  # NOTE: Email OTP passwordless may require console verification of the chosen
-  # auth flow (USER_AUTH / EMAIL_OTP) depending on account/CFN support.
+  # Cognito is NOT managed by this stack.
+  # The User Pool and web/mobile app clients were created manually in the
+  # AWS Console in ap-southeast-2 (Sydney) while this stack is in ap-south-1.
+  # CloudFormation is regional, so the Sydney pool CANNOT be imported here, and
+  # declaring it would create a duplicate pool on deploy. The pool, both app
+  # clients and the STUDENT/TPO/RECRUITER groups are therefore referenced via
+  # the Cognito* parameters above. Do not add AWS::Cognito resources.
   # ---------------------------------------------------------------------------
-  UserPool:
-    Type: AWS::Cognito::UserPool
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      UserPoolName: !Sub "${AppName}-${Stage}-users"
-      UsernameAttributes:
-        - email
-      AutoVerifiedAttributes:
-        - email
-      MfaConfiguration: "OFF"
-      Policies:
-        PasswordPolicy:
-          MinimumLength: 8
-          RequireLowercase: true
-          RequireNumbers: true
-          RequireSymbols: false
-          RequireUppercase: true
-      Schema:
-        - Name: email
-          AttributeDataType: String
-          Required: true
-          Mutable: true
-      AccountRecoverySetting:
-        RecoveryMechanisms:
-          - Name: verified_email
-            Priority: 1
-      UserPoolTags:
-        App: !Ref AppName
-        Stage: !Ref Stage
-
-  UserPoolWebClient:
-    Type: AWS::Cognito::UserPoolClient
-    Properties:
-      ClientName: !Sub "${AppName}-${Stage}-web"
-      UserPoolId: !Ref UserPool
-      GenerateSecret: false
-      PreventUserExistenceErrors: ENABLED
-      EnableTokenRevocation: true
-      ExplicitAuthFlows:
-        - ALLOW_USER_AUTH
-        - ALLOW_REFRESH_TOKEN_AUTH
-        - ALLOW_USER_SRP_AUTH
-      SupportedIdentityProviders:
-        - COGNITO
-      AccessTokenValidity: 60
-      IdTokenValidity: 60
-      RefreshTokenValidity: 30
-      TokenValidityUnits:
-        AccessToken: minutes
-        IdToken: minutes
-        RefreshToken: days
-
-  UserPoolMobileClient:
-    Type: AWS::Cognito::UserPoolClient
-    Properties:
-      ClientName: !Sub "${AppName}-${Stage}-mobile"
-      UserPoolId: !Ref UserPool
-      GenerateSecret: false
-      PreventUserExistenceErrors: ENABLED
-      EnableTokenRevocation: true
-      ExplicitAuthFlows:
-        - ALLOW_USER_AUTH
-        - ALLOW_REFRESH_TOKEN_AUTH
-        - ALLOW_USER_SRP_AUTH
-      SupportedIdentityProviders:
-        - COGNITO
-      AccessTokenValidity: 60
-      IdTokenValidity: 60
-      RefreshTokenValidity: 30
-      TokenValidityUnits:
-        AccessToken: minutes
-        IdToken: minutes
-        RefreshToken: days
-
-  StudentGroup:
-    Type: AWS::Cognito::UserPoolGroup
-    Properties:
-      GroupName: STUDENT
-      Description: Student role
-      UserPoolId: !Ref UserPool
-      Precedence: 30
-
-  TpoGroup:
-    Type: AWS::Cognito::UserPoolGroup
-    Properties:
-      GroupName: TPO
-      Description: Training and Placement Officer role (admin-provisioned only)
-      UserPoolId: !Ref UserPool
-      Precedence: 10
-
-  RecruiterGroup:
-    Type: AWS::Cognito::UserPoolGroup
-    Properties:
-      GroupName: RECRUITER
-      Description: Recruiter role (admin-provisioned only)
-      UserPoolId: !Ref UserPool
-      Precedence: 20
-
   MeFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -373,9 +284,10 @@ Resources:
       Description: CampusFlow current-user endpoint (GET/PATCH /v1/me)
       Environment:
         Variables:
-          COGNITO_USER_POOL_ID: !Ref UserPool
-          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
-          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          COGNITO_REGION: !Ref CognitoRegion
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
           AUTH_STORE: dynamodb
       Events:
         MeGet:
@@ -440,9 +352,10 @@ Resources:
       Description: CampusFlow student profile endpoint (GET/PUT /v1/students/me/profile)
       Environment:
         Variables:
-          COGNITO_USER_POOL_ID: !Ref UserPool
-          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
-          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          COGNITO_REGION: !Ref CognitoRegion
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
           AUTH_STORE: dynamodb
       Events:
         GetProfile:
@@ -488,9 +401,10 @@ Resources:
       Description: CampusFlow resume upload/download presign endpoints
       Environment:
         Variables:
-          COGNITO_USER_POOL_ID: !Ref UserPool
-          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
-          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          COGNITO_REGION: !Ref CognitoRegion
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
           AUTH_STORE: dynamodb
       Events:
         CreateResumeUploadUrl:
@@ -579,9 +493,10 @@ Resources:
           SERVICE_NAME: campusflow-api
           TABLE_NAME: !Sub "${AppName}-${Stage}"
           AUTH_STORE: dynamodb
-          COGNITO_USER_POOL_ID: !Ref UserPool
-          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
-          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          COGNITO_REGION: !Ref CognitoRegion
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
           DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
           DOCUMENTS_BUCKET_REGION: !Ref DocumentsBucketRegion
           APP_BASE_URL: !Ref AppBaseUrl
@@ -688,9 +603,10 @@ Resources:
           STAGE: !Ref Stage
           TABLE_NAME: !Sub "${AppName}-${Stage}"
           AUTH_STORE: dynamodb
-          COGNITO_USER_POOL_ID: !Ref UserPool
-          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
-          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          COGNITO_REGION: !Ref CognitoRegion
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
       Policies:
         - AWSLambdaBasicExecutionRole
         - Statement:
@@ -810,18 +726,21 @@ Outputs:
   DocumentsBucketRegion:
     Description: Region of the existing documents S3 bucket
     Value: !Ref DocumentsBucketRegion
-  UserPoolId:
-    Description: Cognito User Pool ID (Task 2.1; do not deploy without approval)
-    Value: !Ref UserPool
-  UserPoolWebClientId:
-    Description: Cognito web app client ID (no secret)
-    Value: !Ref UserPoolWebClient
-  UserPoolMobileClientId:
-    Description: Cognito mobile app client ID (no secret)
-    Value: !Ref UserPoolMobileClient
+  CognitoUserPoolId:
+    Description: Existing Cognito User Pool ID (Sydney, not managed by this stack)
+    Value: !Ref CognitoUserPoolId
+  CognitoWebClientId:
+    Description: Existing Cognito web app client ID (no secret)
+    Value: !Ref CognitoUserPoolClientId
+  CognitoMobileClientId:
+    Description: Existing Cognito mobile app client ID (no secret)
+    Value: !Ref CognitoMobileClientId
   CognitoIssuerUrl:
     Description: Cognito JWT issuer URL
-    Value: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+    Value: !If
+      - HasExplicitIssuer
+      - !Ref CognitoJwtIssuer
+      - !Sub "https://cognito-idp.${CognitoRegion}.amazonaws.com/${CognitoUserPoolId}"
   CoreApiFunctionName:
     Description: Core placement API Lambda function name
     Value: !Ref CoreApiFunction

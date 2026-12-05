@@ -1,6 +1,11 @@
 import { getAccessToken, signOut } from "./auth";
+import { resolveApiBaseUrl } from "./api-base";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/v1";
+const resolvedApiBase = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL, process.env.NODE_ENV);
+if (resolvedApiBase.warning && typeof console !== "undefined") {
+  console.warn(`[campusflow] ${resolvedApiBase.warning}`);
+}
+const API_BASE = resolvedApiBase.url;
 
 export class ApiError extends Error {
   status: number;

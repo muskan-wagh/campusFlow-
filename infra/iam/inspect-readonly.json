@@ -1,0 +1,57 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CognitoInspectExistingPool",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:DescribeUserPool",
+        "cognito-idp:ListUserPoolClients",
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:ListGroups",
+        "cognito-idp:GetGroup",
+        "cognito-idp:ListUsers",
+        "cognito-idp:AdminGetUser",
+        "cognito-idp:AdminListGroupsForUser",
+        "cognito-idp:GetSigningCertificate",
+        "cognito-idp:DescribeUserPoolDomain"
+      ],
+      "Resource": [
+        "arn:aws:cognito-idp:ap-southeast-2:245530645972:userpool/ap-southeast-2_zw9E6Z13B",
+        "arn:aws:cognito-idp:ap-southeast-2:245530645972:userpool/ap-southeast-2_zw9E6Z13B/*"
+      ]
+    },
+    {
+      "Sid": "DynamoDbInspectExistingTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:DescribeKinesisStreamingDestination",
+        "dynamodb:ListTagsOfResource"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:245530645972:table/CampusFlow-dev",
+        "arn:aws:dynamodb:ap-south-1:245530645972:table/CampusFlow-dev/index/*"
+      ]
+    },
+    {
+      "Sid": "DocumentsBucketInspectConfiguration",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:GetBucketCORS",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:GetBucketPolicyStatus",
+        "s3:GetBucketPolicy",
+        "s3:GetBucketVersioning",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetBucketTagging"
+      ],
+      "Resource": "arn:aws:s3:::campusflow-dev-documents-muskan"
+    }
+  ]
+}

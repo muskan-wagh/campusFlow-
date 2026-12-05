@@ -3,10 +3,12 @@
     "AppName": "CampusFlow",
     "Stage": "demo",
     "CorsAllowedOrigins": "https://app.example.edu",
-    "CognitoUserPoolId": "",
-    "CognitoUserPoolClientId": "",
+    "CognitoUserPoolId": "REPLACE_WITH_EXISTING_USER_POOL_ID",
+    "CognitoUserPoolClientId": "REPLACE_WITH_EXISTING_WEB_CLIENT_ID",
     "CognitoJwtIssuer": "",
     "DocumentsBucketName": "REPLACE_WITH_EXISTING_DOCUMENTS_BUCKET_NAME",
-    "DocumentsBucketRegion": "ap-southeast-2"
+    "DocumentsBucketRegion": "ap-southeast-2",
+    "CognitoRegion": "ap-southeast-2",
+    "CognitoMobileClientId": "REPLACE_WITH_EXISTING_MOBILE_CLIENT_ID"
   }
 }

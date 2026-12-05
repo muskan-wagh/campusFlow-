@@ -348,3 +348,15 @@ mobile applications.
 - **Phase 6 deployment prep:** `sam validate` and `sam build` pass. The change set was NOT generated (requires AWS write access + approval). The Cognito cross-region reconciliation blocker is documented.
 - **Tests/build results:** backend 99 tests pass; workspace typecheck/lint pass.
 - **AWS changes:** none. External actions listed in `docs/live-integration.md`.
+
+## 2026-12-05 — AWS integration preparation (Cognito/IAM/DynamoDB/S3/SAM/Vercel/Android)
+
+- **Task:** Unblock AWS integration and hosting preparation.
+- **Cognito:** Reviewed the supplied pool (`ap-southeast-2_zw9E6Z13B`), web client (`4b8civ9f1e403i2ntprfq73r5v`) and mobile client (`1ojrtiqjd91e4ge4iv6mj8vf8d`). Added `docs/cognito-verification.md` identifying exactly what remains to verify (email OTP, ALLOW_USER_AUTH, refresh auth, client secrets, groups, callback URLs) and the console navigation. No AWS changes.
+- **IAM:** Added `infra/iam/inspect-readonly.json` (Cognito/DynamoDB/S3 read-only), `infra/iam/integration-testing.json` (data-plane + test-user admin only) and attach steps. No AdministratorAccess.
+- **DynamoDB/S3:** Added `scripts/aws-inspect.sh` (read-only; currently reports the 15 IAM denials). Confirmed multi-region config with a new test (DynamoDB ap-south-1, Cognito ap-southeast-2, S3 ap-southeast-2, issuer derived from the pool).
+- **SAM:** Reconciled the template - all `AWS::Cognito::*` resources removed and referenced via parameters; `sam validate` and `sam build` pass. Updated params/samconfig, and documented the change inventory, DynamoDB import change-set plan and costs in `docs/deployment.md`.
+- **Vercel:** Added `docs/vercel-deployment.md` (all production env vars, CORS, deploy steps) and `frontend-web/src/lib/api-base.ts` + tests that warn when a production build points at localhost or plain HTTP.
+- **Android:** Added `docs/mobile-build.md` (EAS preview APK command, build-time env vars, HTTPS requirement).
+- **Tests:** backend 100 passed; web 22 passed; typecheck/lint/build pass.
+- **AWS changes:** none. Next external action: attach the read-only policy (see `infra/iam/README.md`).

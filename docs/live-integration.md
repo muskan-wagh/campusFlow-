@@ -169,15 +169,14 @@ live payments. Put `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` in `backend/.env`
   AWS write permissions and explicit approval, and the Cognito template
   reconciliation (below) must happen first.
 
-### Blocking template reconciliation before any deploy
+### Template reconciliation (done)
 
-The template defines Cognito resources, but the real pool/clients are in
-`ap-southeast-2` while the stack is `ap-south-1`; CloudFormation cannot import
-cross-region, and deploying as-is would create duplicate Cognito resources.
-Before deployment, replace those references with parameters
-(`CognitoUserPoolId`, `CognitoUserPoolClientId`, `CognitoMobileClientId`,
-`CognitoJwtIssuer`) and remove/disable the Cognito resource definitions. This is
-a reviewed change that needs your approval.
+The template no longer declares Cognito resources. The existing Sydney pool and
+both app clients are referenced through parameters (`CognitoRegion`,
+`CognitoUserPoolId`, `CognitoUserPoolClientId`, `CognitoMobileClientId`,
+`CognitoJwtIssuer`), so a deploy cannot create a duplicate pool. Remaining
+pre-deploy blockers: DynamoDB import, artifact bucket cost, and the deploying
+IAM principal's permissions.
 
 Cost estimate: only Lambda, HTTP/WebSocket API, DynamoDB, S3, CloudWatch and
 Cognito - all free-tier/negligible at demo volume. No NAT, EC2, RDS, ALB or SES

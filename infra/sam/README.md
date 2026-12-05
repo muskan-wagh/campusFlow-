@@ -58,4 +58,5 @@ Manual Cognito resources exist (created in AWS Console). **Do not create duplica
 
 - Cognito region: `ap-southeast-2` (separate from DynamoDB region `ap-south-1`).
 - Existing resources: 1 User Pool + 1 Web app client + 1 Mobile app client (IDs configured in local env files; not committed).
-- SAM template contains Cognito resource definitions for IaC reference; deploying as-is would attempt to create new resources. Use a reviewed import/parameter strategy before any deploy.
+- The SAM template does **not** manage Cognito. The pool, both app clients and the groups are referenced through parameters (`CognitoRegion`, `CognitoUserPoolId`, `CognitoUserPoolClientId`, `CognitoMobileClientId`, `CognitoJwtIssuer`), because a Sydney pool cannot be imported into an `ap-south-1` stack.
+- See `docs/cognito-verification.md` for what remains to verify in the Console.

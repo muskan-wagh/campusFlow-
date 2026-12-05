@@ -52,8 +52,8 @@ pnpm --version
 - CloudWatch log groups (14-day retention) and error/throttle/5xx alarms
 - DynamoDB single-table resource definition (import-ready; matches existing table)
 - Existing documents S3 bucket is **referenced by parameter**, not created
-- Cognito User Pool/app clients/groups are defined for IaC reference only -
-  deploying as-is would create duplicates (see readiness review)
+- Existing Cognito pool/app clients/groups are referenced by parameters only
+  (not managed by this stack)
 
 ## Validate / build (safe, no AWS changes)
 
@@ -164,20 +164,65 @@ Store in AWS SSM Parameter Store / Secrets Manager (Task 11+):
 
 ### Blockers before any deployment (require explicit approval)
 
-1. **Cognito cross-region**: the template currently defines `UserPool`,
-   `UserPoolWebClient`, `UserPoolMobileClient` and groups as resources. Because
-   the real pool is in `ap-southeast-2` and the stack is in `ap-south-1`, these
-   cannot be imported. Deploying as-is would create duplicate Cognito resources
-   (forbidden). Before deployment, replace the resource references with
-   parameters (`CognitoUserPoolId`, `CognitoUserPoolClientId`,
-   `CognitoJwtIssuer`, and a mobile client id) and remove/disable the Cognito
-   resource definitions - a reviewed template change that needs approval.
-2. **DynamoDB import**: create an import change set for `CampusFlowTable`
-   (identifier `TableName=CampusFlow-dev`), execute, then drift-detect.
-3. **SAM artifact bucket**: `sam deploy` creates/uses an S3 bucket for artifacts
+1. **DynamoDB import**: create an import change set for `CampusFlowTable`
+   (identifier `TableName=CampusFlow-dev`), execute it, then run drift
+   detection. The template properties must match the real table exactly.
+2. **SAM artifact bucket**: `sam deploy` creates/uses an S3 bucket for artifacts
    (`resolve_s3 = true`). This is billed storage (pennies) - flag before
    proceeding.
-4. **Secrets**: Razorpay keys must be supplied via parameters/SSM, never committed.
+3. **Secrets**: Razorpay keys must be supplied via parameters/SSM, never committed.
+4. **SSM/managed policy**: the deploying principal needs CloudFormation, Lambda,
+   API Gateway, IAM role, CloudWatch and S3 artifact permissions. That policy is
+   not attached yet (see `infra/iam/README.md`).
+
+### Cognito reconciliation (done in the template)
+
+The Sydney User Pool cannot be imported into an `ap-south-1` CloudFormation stack.
+The template no longer declares any `AWS::Cognito::*` resources; it references
+the existing pool and both app clients through parameters
+(`CognitoRegion`, `CognitoUserPoolId`, `CognitoUserPoolClientId`,
+`CognitoMobileClientId`, `CognitoJwtIssuer`). Deploying can no longer create a
+duplicate pool. The pool, groups and clients stay managed manually.
+
+### Change inventory (what a first deploy would create)
+
+| Resource | Action | Notes |
+|---|---|---|
+| `CampusFlowTable` | **Import** (exists) | Never replace; Retain policies |
+| HTTP API, WebSocket API, stages | Create | Names include stage `dev` |
+| 6 Lambda functions + log groups | Create | arm64, nodejs24.x, 14-day logs |
+| Lambda execution IAM roles | Create | Least privilege, scoped S3/DynamoDB |
+| CloudWatch alarms | Create | ~5 alarms |
+| API Gateway routes | Create | See `docs/api-conventions.md` |
+| Cognito | **No action** | Referenced by parameters only |
+| Documents S3 bucket | **No action** | Referenced by parameter only |
+
+### DynamoDB import plan (do not execute yet)
+
+```bash
+# 1. Verify the template matches the real table (after IAM inspection access)
+AWS_PROFILE=campusflow ./scripts/aws-inspect.sh
+
+# 2. Create the stack with ONLY the importable resource via a change set
+aws cloudformation create-change-set \
+  --stack-name campusflow-dev \
+  --change-set-name import-campusflow-table \
+  --change-set-type IMPORT \
+  --resources-to-import '[{"ResourceType":"AWS::DynamoDB::Table","LogicalResourceId":"CampusFlowTable","ResourceIdentifier":{"TableName":"CampusFlow-dev"}}]' \
+  --template-body file://.aws-sam/build/template.yaml \
+  --capabilities CAPABILITY_IAM \
+  --region ap-south-1
+
+# 3. Inspect the change set: expect "Import" for CampusFlowTable only
+aws cloudformation describe-change-set --stack-name campusflow-dev \
+  --change-set-name import-campusflow-table --region ap-south-1
+
+# 4. Only after approval: execute
+aws cloudformation execute-change-set --stack-name campusflow-dev \
+  --change-set-name import-campusflow-table --region ap-south-1
+```
+
+If the change set shows any *Replace* or *Delete* for `CampusFlowTable`, stop.
 
 ### Cost implications (zero-cost assessment)
 
