@@ -225,7 +225,9 @@ export class PaymentService {
       const lookup = await this.deps.store.get<OrderLookupItem>(`RZP_ORDER#${orderId}`, "PAYMENT");
       if (lookup) {
         const payment = await this.findPaymentById(lookup.paymentId);
-        if (payment && !FINAL_STATUSES.has(payment.status)) {
+        const webhookAmount = Number(paymentEntity.amount);
+        const amountMatches = !Number.isFinite(webhookAmount) || webhookAmount === payment?.amountMinor;
+        if (payment && amountMatches && !FINAL_STATUSES.has(payment.status)) {
           await this.updatePaymentStatus(payment, "CAPTURED", {
             razorpayPaymentId: String(paymentEntity.id ?? ""),
             razorpaySignatureVerified: false,
