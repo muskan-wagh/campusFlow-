@@ -407,6 +407,11 @@ export class PaymentService {
         message,
         entityType: "Payment",
         entityId: payment.paymentId,
+        metadata: {
+          status: payment.status,
+          amountLabel: `₹${(payment.amountMinor / 100).toFixed(2)}`,
+          reason: payment.failureReason,
+        },
       },
     ).catch(() => undefined);
   }

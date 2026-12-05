@@ -945,6 +945,7 @@ export class PlacementService {
       title: `Application update: ${to.replaceAll("_", " ")}`,
       message: `Your application for ${app.driveTitle} at ${app.companyName} is now ${to.replaceAll("_", " ")}.`,
       entityType: "Application", entityId: app.applicationId,
+      metadata: { status: to, driveTitle: app.driveTitle, companyName: app.companyName, note },
     }).catch(() => undefined);
     return updated;
   }
@@ -1024,6 +1025,7 @@ export class PlacementService {
       title: `Interview scheduled: ${roundType}`,
       message: `${app.driveTitle} at ${app.companyName} on ${new Date(scheduledAt).toLocaleString()}.`,
       entityType: "Interview", entityId: roundId,
+      metadata: { roundType, roundNumber, scheduledAt, driveTitle: app.driveTitle, companyName: app.companyName, location, meetingLink },
     }).catch(() => undefined);
     return this.toInterviewView(item);
   }
@@ -1155,6 +1157,7 @@ export class PlacementService {
       title: "Offer issued",
       message: `You received an offer for ${app.driveTitle} at ${app.companyName}.`,
       entityType: "Offer", entityId: offerId,
+      metadata: { title: item.title, ctc: item.ctc, driveTitle: app.driveTitle, companyName: app.companyName },
     }).catch(() => undefined);
     return this.toOfferView(item);
   }
@@ -1200,6 +1203,7 @@ export class PlacementService {
         title: `Offer ${status.toLowerCase()}`,
         message: `${offer.studentName ?? "The candidate"} ${status.toLowerCase()} the offer for ${offer.driveTitle}.`,
         entityType: "Offer", entityId: offerId,
+        metadata: { status, studentName: offer.studentName, driveTitle: offer.driveTitle },
       }).catch(() => undefined);
     }
     return this.toOfferView(updated);
@@ -1710,7 +1714,7 @@ export class PlacementService {
   }
 
   private async notify(userId: string, input: {
-    type: string; title: string; message: string; entityType?: string; entityId?: string;
+    type: string; title: string; message: string; entityType?: string; entityId?: string; metadata?: Record<string, unknown>;
   }): Promise<NotificationView> {
     const user = await this.deps.users.getById(userId);
     const recipient: NotificationRecipient = {

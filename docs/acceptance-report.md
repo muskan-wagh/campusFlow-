@@ -14,8 +14,8 @@ claimed as verified unless it was actually exercised.
 |---|---|
 | `pnpm typecheck` (all packages) | pass |
 | `pnpm lint` (all packages) | pass |
-| `pnpm test` | contracts 15, backend 92, web 18, mobile 18 - all pass |
-| `pnpm --filter backend test:coverage` | 90.12% lines, 71.29% branches |
+| `pnpm test` | contracts 15, backend 99, web 18, mobile 18 - all pass |
+| `pnpm --filter backend test:coverage` | see latest run (>= 90% lines) |
 | `pnpm build` | pass (Next.js production build, 33 routes) |
 | `pnpm --filter backend build:lambda` | pass |
 | `sam validate --lint -t infra/sam/template.yaml` | valid |
@@ -103,6 +103,17 @@ fakes, but were not exercised against live services:
 - Verification of the existing S3 bucket policy, CORS, encryption and Block
   Public Access.
 - End-to-end testing against deployed API Gateway/Lambda.
+
+## Live integration update (2026-12-05)
+
+- Local API integration: 65/65 HTTP checks passed across all three roles
+  (`scripts/integration-local.sh`) - see `docs/live-integration.md`.
+- AWS read-only inspection (Cognito, DynamoDB, S3) is denied for the
+  `campusflow-developer` IAM user; console checklists are in
+  `docs/live-integration.md`.
+- Email templates are implemented and tested; SES email-identity verification
+  needs no custom domain. Razorpay test keys are still required.
+- Deployment change set not generated (requires AWS write access + approval).
 
 ## 5. Remaining manual actions
 

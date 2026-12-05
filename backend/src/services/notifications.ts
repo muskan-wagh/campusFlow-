@@ -16,6 +16,7 @@ import {
 } from "@campusflow/contracts";
 import type { NotificationListQuery, NotificationView, RealtimeEvent } from "@campusflow/contracts";
 import type { AppConfig } from "../lib/config";
+import { emailTemplateFor } from "./email-templates";
 import { logger } from "../lib/logger";
 import { newId, nowIso } from "../lib/ids";
 import type { EntityStore } from "../db/entity-store";
@@ -110,10 +111,14 @@ export class NotificationService {
 
     if (this.config.emailEnabled && recipient.email && this.config.sesFromEmail) {
       try {
+        const template = emailTemplateFor(
+          { type: input.type, title: input.title, message: input.message, metadata: input.metadata },
+          { recipientName: recipient.name, appUrl: this.config.appBaseUrl },
+        );
         await this.email.send({
           to: recipient.email,
-          subject: input.emailSubject ?? `CampusFlow: ${input.title}`,
-          text: `${input.message}\n\nOpen CampusFlow: ${this.config.appBaseUrl}`,
+          subject: input.emailSubject ?? template.subject,
+          text: template.text,
         });
       } catch (err) {
         logger.warn("notification.email.failed", {
@@ -240,7 +245,7 @@ export class SesEmailService implements EmailService {
 
 export function createEmailService(config: AppConfig): EmailService {
   if (config.emailEnabled && config.sesFromEmail) {
-    return new SesEmailService(config.cognitoRegion, config.sesFromEmail);
+    return new SesEmailService(config.sesRegion, config.sesFromEmail);
   }
   return new LogEmailService();
 }

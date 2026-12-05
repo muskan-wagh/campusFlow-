@@ -334,3 +334,17 @@ mobile applications.
   (`docs/demo-walkthrough.md`, `docs/acceptance-report.md`).
 - **Blocked/manual:** real Cognito login, S3 uploads, Razorpay checkout and any
   AWS deployment require the existing AWS resources and explicit approval.
+
+## 2026-12-05 — Live integration phase (Phases 0-6)
+
+- **Task:** AWS live integration, deployment preparation and acceptance continuation.
+- **Summary:** Audited the repo, pushed pending commits, ran local API integration, attempted read-only AWS inspection, added email templates and an explicit SES region.
+- **Phase 0 audit:** branch `main`; 11 commits were unpushed and are now pushed (`b998eb5..77d98de`); env files present and gitignored; no secrets tracked; all tests/typecheck/lint/build pass.
+- **Phase 1 local integration:** backend started locally (in-memory + dev tokens) and the web dev server on :3000. `scripts/integration-local.sh` ran **65 HTTP checks across STUDENT/TPO/RECRUITER, 65 passed, 0 failed** - auth, profile validation, real resume upload/download with ownership denials, company/recruiter/drive setup, apply with idempotency and duplicate prevention, review/shortlist transitions, interviews, offers, notifications, analytics, audit, and payment-unconfigured behavior. No code defects were found in these flows.
+- **Phase 2 Cognito:** read-only `describe-user-pool` denied by IAM (documented). JWT validation code remains tested; console checklist provided.
+- **Phase 3 DynamoDB/S3:** read-only `DescribeTable`/`HeadBucket`/PAB/CORS denied by IAM (documented). Region separation and file ownership are code-verified.
+- **Phase 4 Email:** added `backend/src/services/email-templates.ts` (application/interview/offer/payment templates resolved by notification type) with 6 tests; metadata now flows from placement/payment notifications. Added `sesRegion` config (was incorrectly reusing the Cognito region) and documented SES email-identity verification (no domain needed, sandbox is free).
+- **Phase 5 Razorpay:** test-only, credentials absent; code covered by 12 payment tests; dashboard steps documented (no PAN/KYC for test keys).
+- **Phase 6 deployment prep:** `sam validate` and `sam build` pass. The change set was NOT generated (requires AWS write access + approval). The Cognito cross-region reconciliation blocker is documented.
+- **Tests/build results:** backend 99 tests pass; workspace typecheck/lint pass.
+- **AWS changes:** none. External actions listed in `docs/live-integration.md`.

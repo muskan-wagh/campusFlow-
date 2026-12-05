@@ -15,6 +15,7 @@ export interface AppConfig {
   appBaseUrl: string;
   emailEnabled: boolean;
   sesFromEmail?: string;
+  sesRegion: string;
   razorpayKeyId?: string;
   razorpayKeySecret?: string;
   razorpayWebhookSecret?: string;
@@ -67,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appBaseUrl: env.APP_BASE_URL ?? "http://localhost:3000",
     emailEnabled: env.EMAIL_ENABLED === "true",
     sesFromEmail: env.SES_FROM_EMAIL || undefined,
+    sesRegion: env.SES_REGION || region,
     razorpayKeyId,
     razorpayKeySecret,
     razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET || undefined,

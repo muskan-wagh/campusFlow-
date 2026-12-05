@@ -20,4 +20,18 @@ describe("loadConfig", () => {
     const cfg = loadConfig({ AWS_REGION: "ap-south-1" } as NodeJS.ProcessEnv);
     expect(cfg.documentsBucketRegion).toBe("ap-southeast-2");
   });
+
+  it("keeps the SES region independent from Cognito", () => {
+    const cfg = loadConfig({
+      AWS_REGION: "ap-south-1",
+      COGNITO_REGION: "ap-southeast-2",
+    } as NodeJS.ProcessEnv);
+    expect(cfg.sesRegion).toBe("ap-south-1");
+    const override = loadConfig({
+      AWS_REGION: "ap-south-1",
+      COGNITO_REGION: "ap-southeast-2",
+      SES_REGION: "us-east-1",
+    } as NodeJS.ProcessEnv);
+    expect(override.sesRegion).toBe("us-east-1");
+  });
 });
