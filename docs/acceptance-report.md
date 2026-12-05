@@ -66,6 +66,11 @@ claimed as verified unless it was actually exercised.
 
 - Updated README, API reference, task log, Postman collection + environment,
   security review, deployment readiness review, demo walkthrough.
+- Mobile Android APK readiness: the Expo project is linked
+  (`frontend-mobile/app.json` has the EAS project id and owner) and
+  `frontend-mobile/eas.json` defines a `preview` Android profile with
+  `buildType: apk`. No APK was built here (that requires the EAS account and
+  build credits); run `eas build -p android --profile preview` when desired.
 
 ## 2. Implemented but not integration-tested
 
