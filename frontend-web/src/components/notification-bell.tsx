@@ -13,20 +13,19 @@ export function NotificationBell() {
   const [realtime, setRealtime] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const response = await getUnreadNotificationCount();
-      setUnread(response.unreadCount);
-    } catch {
-      // Non-critical background refresh; the page surfaces actionable errors.
-    }
+  const refresh = useCallback(() => {
+    getUnreadNotificationCount()
+      .then((response) => setUnread(response.unreadCount))
+      .catch(() => {
+        // Non-critical background refresh; the page surfaces actionable errors.
+      });
   }, []);
 
   useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), POLL_INTERVAL_MS);
+    refresh();
+    const timer = window.setInterval(refresh, POLL_INTERVAL_MS);
     function onChanged() {
-      void refresh();
+      refresh();
     }
     window.addEventListener("campusflow:notifications-changed", onChanged);
     window.addEventListener("focus", onChanged);
@@ -41,13 +40,15 @@ export function NotificationBell() {
     const endpoint = process.env.NEXT_PUBLIC_WS_ENDPOINT;
     const token = getAccessToken();
     if (!endpoint || !token) return;
+    const wsEndpoint: string = endpoint;
+    const wsToken: string = token;
 
     let disposed = false;
     let reconnectTimer: number | undefined;
 
     function connect() {
       if (disposed) return;
-      const url = `${endpoint}${endpoint.includes("?") ? "&" : "?"}token=${encodeURIComponent(token ?? "")}`;
+      const url = `${wsEndpoint}${wsEndpoint.includes("?") ? "&" : "?"}token=${encodeURIComponent(wsToken)}`;
       try {
         const socket = new WebSocket(url);
         socketRef.current = socket;

@@ -10,7 +10,7 @@ type SessionContextValue = {
   me: MeResponse | null;
   loading: boolean;
   error: string | null;
-  refresh: () => Promise<void>;
+  refresh: () => void;
   signOut: () => void;
 };
 
@@ -21,33 +21,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(() => {
+    setLoading(true);
+    setVersion((value) => value + 1);
+  }, []);
+
+  useEffect(() => {
     if (!getAccessToken()) {
-      setLoading(false);
       router.replace("/login");
       return;
     }
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await getMe();
-      setMe(response);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearSession();
-        router.replace("/login");
-        return;
-      }
-      setError(errorMessage(err, "Unable to load your session."));
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let cancelled = false;
+    getMe()
+      .then((response) => {
+        if (cancelled) return;
+        setMe(response);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          clearSession();
+          router.replace("/login");
+          return;
+        }
+        setError(errorMessage(err, "Unable to load your session."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router, version]);
 
   useEffect(() => {
     function onUnauthorized() {

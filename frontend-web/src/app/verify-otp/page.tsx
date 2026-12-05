@@ -19,7 +19,7 @@ import { roleHomePath } from "@/lib/roles";
 export default function VerifyOtpPage() {
   const router = useRouter();
   const [pending] = useState(() => (typeof window === "undefined" ? null : getPendingAuth()));
-  const [email, setEmail] = useState(pending?.email ?? "");
+  const [email] = useState(pending?.email ?? "");
   const [session, setSession] = useState(pending?.session ?? "");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);

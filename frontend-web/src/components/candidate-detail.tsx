@@ -20,10 +20,9 @@ import {
   type ApplicationView,
   type InterviewView,
   type OfferView,
-  type StatusAction,
 } from "@/lib/api";
-import { canIssueOffer, canScheduleInterview, statusActionsFor } from "@/lib/application-actions";
-import { formatCgpa, formatDate, formatDateTime, initials } from "@/lib/format";
+import { canIssueOffer, canScheduleInterview, statusActionsFor, type StatusAction } from "@/lib/application-actions";
+import { formatCgpa, formatDate, formatDateTime } from "@/lib/format";
 import { errorMessage } from "@/lib/ui-errors";
 import { ApplicationTimeline } from "./application-timeline";
 import { Icon } from "./icon";
@@ -58,13 +57,12 @@ export function CandidateDetail({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
     Promise.all([getApplication(applicationId), listApplicationInterviews(applicationId)])
       .then(([applicationResponse, interviewResponse]) => {
         if (cancelled) return;
         setApplication(applicationResponse);
         setInterviews(interviewResponse.items);
+        setError(null);
       })
       .catch((err) => {
         if (!cancelled) setError(errorMessage(err, "Unable to load this candidate."));
@@ -78,6 +76,7 @@ export function CandidateDetail({
   }, [applicationId, version]);
 
   function reload() {
+    setLoading(true);
     setVersion((value) => value + 1);
   }
 

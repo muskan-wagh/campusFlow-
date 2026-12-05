@@ -43,11 +43,10 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const { me, loading, error, refresh, signOut } = useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
+  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
+  // The drawer is tied to the path it was opened on, so navigation closes it
+  // without an effect that writes state.
+  const mobileOpen = mobileOpenPath !== null && mobileOpenPath === pathname;
 
   useEffect(() => {
     if (!me) return;
@@ -62,7 +61,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMobileOpen(false);
+      if (event.key === "Escape") setMobileOpenPath(null);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -119,7 +118,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
           type="button"
           className="sidebar-scrim"
           aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
+          onClick={() => setMobileOpenPath(null)}
         />
       ) : null}
 
@@ -134,7 +133,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
             type="button"
             className="sidebar-close icon-button-dark"
             aria-label="Close navigation"
-            onClick={() => setMobileOpen(false)}
+            onClick={() => setMobileOpenPath(null)}
           >
             <Icon name="x" />
           </button>
@@ -154,7 +153,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
                 href={item.href}
                 className={`nav-link${active ? " nav-link-active" : ""}`}
                 aria-current={active ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
+                onClick={() => setMobileOpenPath(null)}
               >
                 <Icon name={item.icon} size={18} />
                 <span>{item.label}</span>
@@ -188,7 +187,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               aria-label="Open navigation"
               aria-expanded={mobileOpen}
               aria-controls="app-sidebar"
-              onClick={() => setMobileOpen(true)}
+              onClick={() => setMobileOpenPath(pathname)}
             >
               <Icon name="menu" size={21} />
             </button>

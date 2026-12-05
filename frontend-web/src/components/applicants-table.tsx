@@ -9,7 +9,7 @@ import {
   type ApplicationView,
   type PaginatedResponse,
 } from "@/lib/api";
-import { formatCgpa, formatDate, initials } from "@/lib/format";
+import { formatCgpa, formatDate } from "@/lib/format";
 import { errorMessage } from "@/lib/ui-errors";
 import { useCursorPager } from "@/lib/use-pagination";
 import { Icon } from "./icon";
@@ -52,8 +52,6 @@ export function ApplicantsTable({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
     const query: ApplicationListQuery = {
       limit: 20,
       cursor: pager.cursor,
@@ -63,7 +61,9 @@ export function ApplicantsTable({
     };
     listDriveApplications(driveId, query)
       .then((response) => {
-        if (!cancelled) setData(response);
+        if (cancelled) return;
+        setData(response);
+        setError(null);
       })
       .catch((err) => {
         if (!cancelled) setError(errorMessage(err, "Unable to load applicants."));
@@ -78,11 +78,13 @@ export function ApplicantsTable({
 
   function applyFilters(event: FormEvent) {
     event.preventDefault();
+    setLoading(true);
     pager.reset();
     setFilters({ ...draft });
   }
 
   function resetFilters() {
+    setLoading(true);
     setDraft(EMPTY_FILTERS);
     pager.reset();
     setFilters(EMPTY_FILTERS);
