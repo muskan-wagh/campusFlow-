@@ -223,3 +223,11 @@ Use this log to record what was done per task.
 - **Files changed:** `packages/contracts/src/files.ts`, `packages/contracts/src/index.ts`, `backend/src/handlers/resume-files.ts`, `backend/src/handlers/resume-files.test.ts`, `docs/api-conventions.md`, `docs/task-log.md`
 - **Tests/checks:** `pnpm --filter @campusflow/contracts build`, `pnpm --filter backend test`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` (see final report for results).
 - **Manual verification:** No real S3 upload performed; no AWS deploy/changes.
+
+## 2026-12-05 — Task 3.2 config follow-up (existing manual S3 bucket)
+
+- **Task:** Task 3.2 follow-up - use existing manual S3 bucket configuration
+- **Summary:** Updated SAM/config/docs to reference existing manually created S3 bucket `campusflow-dev-documents-muskan` (ap-southeast-2) instead of creating a `DocumentsBucket` resource. Added `DocumentsBucketName`/`DocumentsBucketRegion` SAM params and env config; S3 presign client now uses `documentsBucketRegion` while DynamoDB remains `ap-south-1` and Cognito remains `ap-southeast-2`. Resume handler IAM scoped to `arn:aws:s3:::<bucket>/resumes/*` only. No AWS resources created/modified/deployed.
+- **Files changed:** `backend/src/lib/config.ts`, `backend/src/lib/config.test.ts`, `backend/src/handlers/resume-files.ts`, `backend/src/handlers/resume-files.test.ts`, `infra/sam/template.yaml`, `infra/sam/params/dev.json`, `infra/sam/params/demo.json`, `infra/sam/samconfig.toml`, `infra/sam/README.md`, `.env.example`, `docs/deployment.md`, `docs/run-local.md`, `docs/task-log.md`
+- **Tests/checks:** `pnpm --filter backend test` (6 files, 36 tests passed), `pnpm typecheck`, `pnpm lint` (0 errors, 1 pre-existing warning), `pnpm test` (contracts 15 + backend 36 passed), `pnpm build` pass.
+- **Manual AWS Console steps remaining:** verify bucket is private (Block Public Access ON), encryption/versioning as required, CORS allows PUT/GET/HEAD from approved frontend origins, IAM role/policy for Lambda allows only scoped `resumes/*` actions when deployed; no deploy performed.

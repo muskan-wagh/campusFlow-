@@ -5,6 +5,8 @@
     "CorsAllowedOrigins": "http://localhost:3000,http://localhost:3010",
     "CognitoUserPoolId": "",
     "CognitoUserPoolClientId": "",
-    "CognitoJwtIssuer": ""
+    "CognitoJwtIssuer": "",
+    "DocumentsBucketName": "campusflow-dev-documents-muskan",
+    "DocumentsBucketRegion": "ap-southeast-2"
   }
 }

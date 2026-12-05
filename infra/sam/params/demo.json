@@ -5,6 +5,8 @@
     "CorsAllowedOrigins": "https://app.example.edu",
     "CognitoUserPoolId": "",
     "CognitoUserPoolClientId": "",
-    "CognitoJwtIssuer": ""
+    "CognitoJwtIssuer": "",
+    "DocumentsBucketName": "REPLACE_WITH_EXISTING_DOCUMENTS_BUCKET_NAME",
+    "DocumentsBucketRegion": "ap-southeast-2"
   }
 }

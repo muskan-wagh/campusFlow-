@@ -1,10 +1,11 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  CampusFlow SAM baseline (Task 1.4). HTTP API + Lambda health endpoint + baseline
-  DynamoDB/S3/observability resources. IMPORTANT: The DynamoDB table CampusFlow-dev
-  already exists (manually created). Do NOT deploy/import this stack without explicit
-  approval and a reviewed CloudFormation resource-import plan.
+  CampusFlow SAM baseline (Task 1.4+). HTTP API + Lambda endpoints + baseline
+  DynamoDB/observability resources. DynamoDB table CampusFlow-dev and documents S3
+  bucket are manually created/existing and referenced by config (not created by SAM).
+  IMPORTANT: Do NOT deploy/import this stack without explicit approval and a reviewed
+  CloudFormation/resource plan.
 
 Parameters:
   AppName:
@@ -22,6 +23,14 @@ Parameters:
     Type: CommaDelimitedList
     Default: "http://localhost:3000,http://localhost:3010"
     Description: Comma-separated CORS origins for HTTP API and S3 presigned uploads.
+  DocumentsBucketName:
+    Type: String
+    Default: campusflow-dev-documents-muskan
+    Description: Existing manually created private S3 bucket for resumes/documents (do not create via SAM).
+  DocumentsBucketRegion:
+    Type: String
+    Default: ap-southeast-2
+    Description: AWS region of the existing documents S3 bucket (DynamoDB may be in a different region).
   CognitoUserPoolId:
     Type: String
     Default: ""
@@ -47,7 +56,8 @@ Globals:
         STAGE: !Ref Stage
         SERVICE_NAME: campusflow-api
         TABLE_NAME: !Sub "${AppName}-${Stage}"
-        DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucket
+        DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
+        DOCUMENTS_BUCKET_REGION: !Ref DocumentsBucketRegion
         LOG_LEVEL: INFO
 
 Resources:
@@ -174,44 +184,15 @@ Resources:
         - Key: Stage
           Value: !Ref Stage
 
-  DocumentsBucket:
-    Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      BucketName: !Sub "${AppName}-${Stage}-documents-${AWS::AccountId}"
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
-      BucketEncryption:
-        ServerSideEncryptionConfiguration:
-          - ServerSideEncryptionByDefault:
-              SSEAlgorithm: AES256
-      VersioningConfiguration:
-        Status: Enabled
-      CorsConfiguration:
-        CorsRules:
-          - AllowedHeaders:
-              - "*"
-            AllowedMethods:
-              - GET
-              - PUT
-              - HEAD
-            AllowedOrigins: !Ref CorsAllowedOrigins
-            ExposedHeaders:
-              - ETag
-              - x-amz-request-id
-            MaxAge: 3000
-      OwnershipControls:
-        Rules:
-          - ObjectOwnership: BucketOwnerEnforced
-      Tags:
-        - Key: App
-          Value: !Ref AppName
-        - Key: Stage
-          Value: !Ref Stage
+  # ---------------------------------------------------------------------------
+  # Documents S3 bucket (MANUAL / EXISTING - DO NOT CREATE VIA SAM)
+  # ---------------------------------------------------------------------------
+  # Existing bucket (manually created): campusflow-dev-documents-muskan
+  # Region: ap-southeast-2 (Sydney). DynamoDB remains ap-south-1; Cognito ap-southeast-2.
+  # SAM references the bucket by name parameter; it does NOT create/manage the bucket.
+  # Manual console requirements (verify, do not automate): Block Public Access ON,
+  # default encryption enabled, versioning as desired, CORS allowing PUT/GET/HEAD
+  # from approved frontend origins, and IAM least-privilege access to resumes/* only.
 
   # -----------------------------
   # Observability (baseline alarms)
@@ -540,7 +521,7 @@ Resources:
                 - s3:GetObject
                 - s3:HeadObject
               Resource:
-                - !Sub "${DocumentsBucket.Arn}/resumes/*"
+                - !Sub "arn:aws:s3:::${DocumentsBucketName}/resumes/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -614,8 +595,11 @@ Outputs:
     Description: DynamoDB table ARN
     Value: !GetAtt CampusFlowTable.Arn
   DocumentsBucketName:
-    Description: Private documents S3 bucket name
-    Value: !Ref DocumentsBucket
+    Description: Existing private documents S3 bucket name (manual)
+    Value: !Ref DocumentsBucketName
+  DocumentsBucketRegion:
+    Description: Region of the existing documents S3 bucket
+    Value: !Ref DocumentsBucketRegion
   UserPoolId:
     Description: Cognito User Pool ID (Task 2.1; do not deploy without approval)
     Value: !Ref UserPool

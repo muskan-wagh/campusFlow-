@@ -138,6 +138,21 @@ describe("resume files handler", () => {
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 
+  it("supports JPG/PNG completion when uploaded metadata is valid", async () => {
+    const { s3 } = await setup(student);
+    const jpg = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "photo-id.jpg", contentType: "image/jpeg", sizeBytes: 500 }), ctx("POST", "/v1/files/resume/upload-url"));
+    const jpgBody = JSON.parse(jpg.body);
+    s3.headResult = { exists: true, contentLength: 500, contentType: "image/jpeg" };
+    const jpgComplete = await resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: jpgBody.fileId }), ctx("POST", "/v1/files/resume/complete"));
+    expect(jpgComplete.statusCode).toBe(200);
+
+    const png = await resumeFilesHandler(event("POST", "/v1/files/resume/upload-url", { fileName: "scan.png", contentType: "image/png", sizeBytes: 600 }), ctx("POST", "/v1/files/resume/upload-url"));
+    const pngBody = JSON.parse(png.body);
+    s3.headResult = { exists: true, contentLength: 600, contentType: "image/png" };
+    const pngComplete = await resumeFilesHandler(event("POST", "/v1/files/resume/complete", { fileId: pngBody.fileId }), ctx("POST", "/v1/files/resume/complete"));
+    expect(pngComplete.statusCode).toBe(200);
+  });
+
   it("unauthorized user cannot download another student's resume", async () => {
     // owner creates and completes
     const ownerState = await setup(student);

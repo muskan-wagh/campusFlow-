@@ -10,7 +10,7 @@ This folder contains CampusFlow AWS SAM infrastructure baseline.
 
 ## Files
 
-- `template.yaml` - SAM template (HTTP API, health Lambda, DynamoDB table resource definition for import, S3 documents bucket, alarms/logs)
+- `template.yaml` - SAM template (HTTP API, Lambda handlers, DynamoDB table resource definition for import, existing manual S3 documents bucket reference, alarms/logs)
 - `samconfig.toml` - SAM CLI config (no secrets)
 - `params/dev.json`, `params/demo.json` - stage parameter files (no secrets)
 

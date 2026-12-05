@@ -123,7 +123,8 @@ EXPO_PUBLIC_API_BASE_URL=https://<api-id>.execute-api.ap-south-1.amazonaws.com/d
 - `STAGE`
 - `SERVICE_NAME`
 - `TABLE_NAME`
-- `DOCUMENTS_BUCKET_NAME`
+- `DOCUMENTS_BUCKET_NAME` (existing manual bucket, e.g. `campusflow-dev-documents-muskan`)
+- `DOCUMENTS_BUCKET_REGION` (e.g. `ap-southeast-2`; S3 bucket region may differ from DynamoDB `ap-south-1`)
 - `LOG_LEVEL`
 
 ### Secrets (never in git)

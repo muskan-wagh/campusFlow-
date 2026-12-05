@@ -4,6 +4,7 @@ export interface AppConfig {
   tableName: string;
   region: string; // DynamoDB/AWS region
   cognitoRegion: string;
+  documentsBucketRegion: string; // S3 bucket region (may differ from DynamoDB)
   corsAllowedOrigins: string[];
   cognitoUserPoolId?: string;
   cognitoClientIds: string[];
@@ -38,12 +39,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const uploadExpiry = Number(env.RESUME_PRESIGN_UPLOAD_EXPIRES_SECONDS ?? "300");
   const downloadExpiry = Number(env.RESUME_PRESIGN_DOWNLOAD_EXPIRES_SECONDS ?? "300");
+  const documentsBucketRegion = env.DOCUMENTS_BUCKET_REGION ?? env.S3_DOCUMENTS_REGION ?? "ap-southeast-2";
   return {
     stage: env.STAGE ?? env.NODE_ENV ?? "local",
     serviceName: env.SERVICE_NAME ?? "campusflow-api",
     tableName: env.TABLE_NAME ?? "CampusFlow-dev",
     region,
     cognitoRegion,
+    documentsBucketRegion,
     corsAllowedOrigins: splitCsv(env.CORS_ALLOWED_ORIGINS),
     cognitoUserPoolId,
     cognitoClientIds: splitCsv(env.COGNITO_CLIENT_IDS ?? env.COGNITO_USER_POOL_CLIENT_ID),

@@ -63,14 +63,14 @@ function getState() {
     files = new DynamoDbFileRepository(doc, config.tableName);
     profiles = new DynamoDbStudentProfileRepository(doc, config.tableName);
     access = new DynamoDbResumeAccessRepository(doc, config.tableName);
-    cachedS3 = cachedS3 ?? new AwsS3PresignService(config.region);
+    cachedS3 = cachedS3 ?? new AwsS3PresignService(config.documentsBucketRegion);
   } else {
     users = new InMemoryUserRepository();
     files = new InMemoryFileRepository();
     profiles = new InMemoryStudentProfileRepository();
     access = new InMemoryResumeAccessRepository();
-    // local dev without real S3: still create service object? We'll lazily require env; tests inject fake.
-    cachedS3 = cachedS3 ?? new AwsS3PresignService(config.region);
+    // local dev without real S3: still create service object? Tests inject fake.
+    cachedS3 = cachedS3 ?? new AwsS3PresignService(config.documentsBucketRegion);
   }
   cachedService = new UserService(users);
   cachedFiles = files;
