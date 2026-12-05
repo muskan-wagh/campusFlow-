@@ -1,8 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import posthog from "posthog-js";
 import type { CompanyView, CreateDriveRequest, DriveView } from "@/lib/api";
 import { toDateTimeLocalValue } from "@/lib/format";
+import { posthogAppLogger } from "@/lib/posthog-logs";
 import { Field } from "./ui";
 
 type FormState = {
@@ -130,6 +132,16 @@ export function DriveForm({
       ...(form.driveDate ? { driveDate: new Date(form.driveDate).toISOString() } : {}),
     };
     await onSubmit(payload);
+    posthog.capture("drive_saved", {
+      is_edit: Boolean(initial),
+      requires_resume: form.requireResume,
+      has_eligibility_criteria: Object.keys(eligibility).length > 0,
+    });
+    posthogAppLogger.info("placement drive saved", {
+      is_edit: Boolean(initial),
+      requires_resume: form.requireResume,
+      has_eligibility_criteria: Object.keys(eligibility).length > 0,
+    });
   }
 
   return (

@@ -13,7 +13,10 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/auth", () => ({
   getAccessToken: vi.fn(() => "token"),
-  signOut: vi.fn(),
+}));
+
+vi.mock("@/components/session", () => ({
+  useSession: () => ({ signOut: vi.fn() }),
 }));
 
 const apiMocks = vi.hoisted(() => ({
