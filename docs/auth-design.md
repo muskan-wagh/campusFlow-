@@ -79,7 +79,7 @@ Middleware/handler pipeline order:
 ## Manual Cognito configuration status (updated)
 
 - Cognito User Pool and web/mobile app clients were created manually in AWS Console.
-- Cognito region: `ap-southeast-2`. DynamoDB remains in `ap-south-1` (existing table). Config must handle this split.
+- Cognito, DynamoDB and S3 are all in `ap-southeast-2` (Sydney). The region settings stay independently configurable, but production uses Sydney for all of them.
 - Backend uses `AWS_REGION` for DynamoDB/AWS clients and `COGNITO_REGION`/`COGNITO_JWT_ISSUER` for JWT verification.
 - Frontend uses `NEXT_PUBLIC_COGNITO_REGION` / `EXPO_PUBLIC_COGNITO_REGION` for Cognito API calls.
 - Local env files were configured with the existing Cognito IDs (not committed).

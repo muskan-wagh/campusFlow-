@@ -90,5 +90,5 @@ Do not commit real secrets.
 - Real presigned URL generation/HeadObject checks require AWS credentials and the existing manual S3 bucket configuration:
   - `DOCUMENTS_BUCKET_NAME=campusflow-dev-documents-muskan`
   - `DOCUMENTS_BUCKET_REGION=ap-southeast-2` (Sydney)
-- DynamoDB remains `ap-south-1` (`AWS_REGION` / table config). Cognito remains `ap-southeast-2`.
+- DynamoDB, Cognito and S3 are all in `ap-southeast-2` (Sydney); `AWS_REGION` defaults to `ap-southeast-2`.
 - Do not create/modify AWS resources from local dev; bucket/CORS/IAM are manual/infra concerns.

@@ -20,6 +20,14 @@ npx eas-cli@latest build -p android --profile preview
 
 The APK link is printed when the build finishes (also visible at
 expo.dev → project → Builds). No APK has been built in this environment.
+The EAS CLI is already authenticated as `muskan16wagh`; check the remaining
+free-plan build quota on expo.dev before starting, and do not add a payment
+method without approval.
+
+**Before building:** `frontend-mobile/app.json` has no `android.package` yet.
+EAS requires it (proposed: `com.campusflow.app`) - confirm the package name
+first. The build also needs the `EXPO_PUBLIC_*` values below; without them the
+APK would fall back to localhost.
 
 ## Environment variables for the mobile build
 
@@ -29,7 +37,7 @@ Environment variables, or `eas.json` `build.preview.env`):
 
 | Variable | Value |
 |---|---|
-| `EXPO_PUBLIC_API_BASE_URL` | `https://<api-id>.execute-api.ap-south-1.amazonaws.com/dev/v1` (must be HTTPS) |
+| `EXPO_PUBLIC_API_BASE_URL` | `https://<api-id>.execute-api.ap-southeast-2.amazonaws.com/dev/v1` (must be HTTPS) |
 | `EXPO_PUBLIC_COGNITO_REGION` | `ap-southeast-2` |
 | `EXPO_PUBLIC_COGNITO_USER_POOL_ID` | `ap-southeast-2_zw9E6Z13B` |
 | `EXPO_PUBLIC_COGNITO_CLIENT_ID` | `1ojrtiqjd91e4ge4iv6mj8vf8d` (mobile client) |

@@ -1,4 +1,4 @@
-import { getAccessToken, signOut } from "./auth";
+import { getValidAccessToken, signOut } from "./auth";
 import { resolveApiBaseUrl } from "./api-base";
 
 const resolvedApiBase = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL, process.env.NODE_ENV);
@@ -38,7 +38,7 @@ function id(value: string): string {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getAccessToken();
+  const token = await getValidAccessToken();
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");

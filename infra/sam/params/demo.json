@@ -6,6 +6,8 @@
     "CognitoUserPoolId": "REPLACE_WITH_EXISTING_USER_POOL_ID",
     "CognitoUserPoolClientId": "REPLACE_WITH_EXISTING_WEB_CLIENT_ID",
     "CognitoJwtIssuer": "",
+    "TableName": "REPLACE_WITH_EXISTING_TABLE_NAME",
+    "TableArn": "REPLACE_WITH_EXISTING_TABLE_ARN",
     "DocumentsBucketName": "REPLACE_WITH_EXISTING_DOCUMENTS_BUCKET_NAME",
     "DocumentsBucketRegion": "ap-southeast-2",
     "CognitoRegion": "ap-southeast-2",

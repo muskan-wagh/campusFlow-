@@ -5,7 +5,7 @@
 version = 0.1
 
 [default.global.parameters]
-region = "ap-south-1"
+region = "ap-southeast-2"
 
 [default.build.parameters]
 cached = true
@@ -18,18 +18,18 @@ lint = true
 stack_name = "campusflow-dev"
 resolve_s3 = true
 s3_prefix = "campusflow-dev"
-region = "ap-south-1"
+region = "ap-southeast-2"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
-parameter_overrides = "AppName=\"CampusFlow\" Stage=\"dev\" CorsAllowedOrigins=\"http://localhost:3000,http://localhost:3010\" DocumentsBucketName=\"campusflow-dev-documents-muskan\" DocumentsBucketRegion=\"ap-southeast-2\" CognitoRegion=\"ap-southeast-2\" CognitoUserPoolId=\"ap-southeast-2_zw9E6Z13B\" CognitoUserPoolClientId=\"4b8civ9f1e403i2ntprfq73r5v\" CognitoMobileClientId=\"1ojrtiqjd91e4ge4iv6mj8vf8d\" CognitoJwtIssuer=\"https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B\""
+parameter_overrides = "AppName=\"CampusFlow\" Stage=\"dev\" CorsAllowedOrigins=\"http://localhost:3000,http://localhost:3010\" TableName=\"CampusFlow-dev\" TableArn=\"arn:aws:dynamodb:ap-southeast-2:245530645972:table/CampusFlow-dev\" DocumentsBucketName=\"campusflow-dev-documents-muskan\" DocumentsBucketRegion=\"ap-southeast-2\" CognitoRegion=\"ap-southeast-2\" CognitoUserPoolId=\"ap-southeast-2_zw9E6Z13B\" CognitoUserPoolClientId=\"4b8civ9f1e403i2ntprfq73r5v\" CognitoMobileClientId=\"1ojrtiqjd91e4ge4iv6mj8vf8d\" CognitoJwtIssuer=\"https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B\""
 image_repositories = []
 
 [demo.deploy.parameters]
 stack_name = "campusflow-demo"
 resolve_s3 = true
 s3_prefix = "campusflow-demo"
-region = "ap-south-1"
+region = "ap-southeast-2"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
-parameter_overrides = "AppName=\"CampusFlow\" Stage=\"demo\" CorsAllowedOrigins=\"https://app.example.edu\" DocumentsBucketName=\"REPLACE_WITH_EXISTING_DOCUMENTS_BUCKET_NAME\" DocumentsBucketRegion=\"ap-southeast-2\" CognitoRegion=\"ap-southeast-2\" CognitoUserPoolId=\"REPLACE\" CognitoUserPoolClientId=\"REPLACE\" CognitoMobileClientId=\"REPLACE\" CognitoJwtIssuer=\"\""
+parameter_overrides = "AppName=\"CampusFlow\" Stage=\"demo\" CorsAllowedOrigins=\"https://app.example.edu\" TableName=\"REPLACE_WITH_EXISTING_TABLE_NAME\" TableArn=\"REPLACE_WITH_EXISTING_TABLE_ARN\" DocumentsBucketName=\"REPLACE_WITH_EXISTING_DOCUMENTS_BUCKET_NAME\" DocumentsBucketRegion=\"ap-southeast-2\" CognitoRegion=\"ap-southeast-2\" CognitoUserPoolId=\"REPLACE\" CognitoUserPoolClientId=\"REPLACE\" CognitoMobileClientId=\"REPLACE\" CognitoJwtIssuer=\"\""
 image_repositories = []

@@ -15,5 +15,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     globals: true,
     css: true,
+    // jsdom + userEvent tests are slow under parallel workspace runs.
+    testTimeout: 20_000,
   },
 });

@@ -20,7 +20,7 @@ Software Pvt. Ltd. assessment (Problem A: Campus Placement Tracker SaaS).
 - **Infra:** AWS SAM (`infra/sam/`)
 - **Contracts:** Shared TypeScript contracts (`packages/contracts/`)
 - **AWS target:** Cognito (email OTP), API Gateway (HTTP + WebSocket), Lambda,
-  DynamoDB, S3, SES (disabled), CloudWatch
+  DynamoDB, S3, SES (disabled), CloudWatch - all in `ap-southeast-2` (Sydney)
 - **Payments:** Razorpay test mode only
 
 ## Repository structure
@@ -63,12 +63,20 @@ Current results (2026-12-05):
 | Package | Tests | Notes |
 |---|---|---|
 | `packages/contracts` | 15 | status machine + key builders |
-| `backend` | 92 | 90.12% line coverage (`pnpm --filter backend test:coverage`) |
-| `frontend-web` | 18 | profile, roles, application actions |
-| `frontend-mobile` | 18 | profile/offline utilities, role tabs |
+| `backend` | 109 | handlers, services, auth, payments, S3 presign |
+| `frontend-web` | 34 | OTP auth, profile, roles, application actions |
+| `frontend-mobile` | 29 | OTP helpers, profile/offline utilities, role tabs |
+
+Total: **187** automated tests. Backend line coverage is measured with
+`pnpm --filter backend test:coverage`.
 
 SAM checks (no AWS changes): `sam validate --lint -t infra/sam/template.yaml`
-and `sam build -t infra/sam/template.yaml` both pass.
+and `sam build -t infra/sam/template.yaml` both pass. Local API integration:
+65/65 HTTP checks pass (`scripts/integration-local.sh`).
+
+The deployment targets `ap-southeast-2` (Sydney) for Lambda, API Gateway,
+DynamoDB, Cognito and S3. The existing DynamoDB table is referenced through
+`TableName`/`TableArn` parameters and is never created or imported by the stack.
 
 ## Documentation
 

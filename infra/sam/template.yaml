@@ -30,7 +30,15 @@ Parameters:
   DocumentsBucketRegion:
     Type: String
     Default: ap-southeast-2
-    Description: AWS region of the existing documents S3 bucket (DynamoDB may be in a different region).
+    Description: AWS region of the existing documents S3 bucket.
+  TableName:
+    Type: String
+    Default: CampusFlow-dev
+    Description: Name of the EXISTING DynamoDB table (never created by this stack).
+  TableArn:
+    Type: String
+    Default: arn:aws:dynamodb:ap-southeast-2:245530645972:table/CampusFlow-dev
+    Description: ARN of the EXISTING DynamoDB table (public identifier, not a secret).
   CognitoRegion:
     Type: String
     Default: ap-southeast-2
@@ -64,6 +72,10 @@ Parameters:
     Type: String
     Default: ""
     Description: Verified SES sender address. Required when EmailEnabled=true.
+  SesRegion:
+    Type: String
+    Default: ap-southeast-2
+    Description: AWS region of the SES identity (only used when EmailEnabled=true).
   PaymentsEnabled:
     Type: String
     Default: "false"
@@ -98,7 +110,7 @@ Globals:
       Variables:
         STAGE: !Ref Stage
         SERVICE_NAME: campusflow-api
-        TABLE_NAME: !Sub "${AppName}-${Stage}"
+        TABLE_NAME: !Ref TableName
         DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
         DOCUMENTS_BUCKET_REGION: !Ref DocumentsBucketRegion
         LOG_LEVEL: INFO
@@ -157,73 +169,18 @@ Resources:
       RetentionInDays: 14
 
   # ---------------------------------------------------------------------------
-  # DynamoDB single table (CampusFlow-dev already exists - MANUAL / IMPORT ONLY)
+  # Existing DynamoDB table (NOT managed by this stack)
   # ---------------------------------------------------------------------------
-  # DO NOT deploy as a create. This resource definition is prepared for
-  # CloudFormation resource import so the existing table can be brought under IaC.
-  # Properties MUST match the real table exactly before import.
-  # Verified existing config:
-  #   Table: CampusFlow-dev, ap-south-1, PK/SK String, on-demand, TTL ttl,
-  #   GSI1 (GSI1PK/GSI1SK, ALL) ACTIVE, GSI2 (GSI2PK/GSI2SK, ALL) ACTIVE,
-  #   Streams NEW_AND_OLD_IMAGES.
-  CampusFlowTable:
-    Type: AWS::DynamoDB::Table
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      TableName: !Sub "${AppName}-${Stage}"
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions:
-        - AttributeName: PK
-          AttributeType: S
-        - AttributeName: SK
-          AttributeType: S
-        - AttributeName: GSI1PK
-          AttributeType: S
-        - AttributeName: GSI1SK
-          AttributeType: S
-        - AttributeName: GSI2PK
-          AttributeType: S
-        - AttributeName: GSI2SK
-          AttributeType: S
-      KeySchema:
-        - AttributeName: PK
-          KeyType: HASH
-        - AttributeName: SK
-          KeyType: RANGE
-      GlobalSecondaryIndexes:
-        - IndexName: GSI1
-          KeySchema:
-            - AttributeName: GSI1PK
-              KeyType: HASH
-            - AttributeName: GSI1SK
-              KeyType: RANGE
-          Projection:
-            ProjectionType: ALL
-        - IndexName: GSI2
-          KeySchema:
-            - AttributeName: GSI2PK
-              KeyType: HASH
-            - AttributeName: GSI2SK
-              KeyType: RANGE
-          Projection:
-            ProjectionType: ALL
-      TimeToLiveSpecification:
-        AttributeName: ttl
-        Enabled: true
-      StreamSpecification:
-        StreamViewType: NEW_AND_OLD_IMAGES
-      Tags:
-        - Key: App
-          Value: !Ref AppName
-        - Key: Stage
-          Value: !Ref Stage
+  # CampusFlow-dev already exists in ap-southeast-2 with data. It is referenced
+  # through the TableName/TableArn parameters only; this stack must never
+  # create, import, replace or delete it. Do not add an AWS::DynamoDB::Table
+  # resource here.
 
   # ---------------------------------------------------------------------------
   # Documents S3 bucket (MANUAL / EXISTING - DO NOT CREATE VIA SAM)
   # ---------------------------------------------------------------------------
   # Existing bucket (manually created): campusflow-dev-documents-muskan
-  # Region: ap-southeast-2 (Sydney). DynamoDB remains ap-south-1; Cognito ap-southeast-2.
+  # Region: ap-southeast-2 (Sydney), same region as the DynamoDB table and Cognito.
   # SAM references the bucket by name parameter; it does NOT create/manage the bucket.
   # Manual console requirements (verify, do not automate): Block Public Access ON,
   # default encryption enabled, versioning as desired, CORS allowing PUT/GET/HEAD
@@ -269,11 +226,11 @@ Resources:
   # ---------------------------------------------------------------------------
   # Cognito is NOT managed by this stack.
   # The User Pool and web/mobile app clients were created manually in the
-  # AWS Console in ap-southeast-2 (Sydney) while this stack is in ap-south-1.
-  # CloudFormation is regional, so the Sydney pool CANNOT be imported here, and
-  # declaring it would create a duplicate pool on deploy. The pool, both app
-  # clients and the STUDENT/TPO/RECRUITER groups are therefore referenced via
-  # the Cognito* parameters above. Do not add AWS::Cognito resources.
+  # AWS Console in ap-southeast-2 (Sydney), the same region as this stack.
+  # They are still NOT imported: declaring them would create duplicates on
+  # deploy. The pool, both app clients and the STUDENT/TPO/RECRUITER groups are
+  # referenced via the Cognito* parameters above. Do not add AWS::Cognito
+  # resources.
   # ---------------------------------------------------------------------------
   MeFunction:
     Type: AWS::Serverless::Function
@@ -312,8 +269,8 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:Query
               Resource:
-                - !GetAtt CampusFlowTable.Arn
-                - !Sub "${CampusFlowTable.Arn}/index/*"
+                - !Ref TableArn
+                - !Sub "${TableArn}/index/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -386,8 +343,8 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:Query
               Resource:
-                - !GetAtt CampusFlowTable.Arn
-                - !Sub "${CampusFlowTable.Arn}/index/*"
+                - !Ref TableArn
+                - !Sub "${TableArn}/index/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -435,8 +392,8 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:Query
               Resource:
-                - !GetAtt CampusFlowTable.Arn
-                - !Sub "${CampusFlowTable.Arn}/index/*"
+                - !Ref TableArn
+                - !Sub "${TableArn}/index/*"
             - Effect: Allow
               Action:
                 - s3:PutObject
@@ -491,7 +448,7 @@ Resources:
         Variables:
           STAGE: !Ref Stage
           SERVICE_NAME: campusflow-api
-          TABLE_NAME: !Sub "${AppName}-${Stage}"
+          TABLE_NAME: !Ref TableName
           AUTH_STORE: dynamodb
           COGNITO_REGION: !Ref CognitoRegion
           COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
@@ -526,8 +483,8 @@ Resources:
                 - dynamodb:DeleteItem
                 - dynamodb:Query
               Resource:
-                - !GetAtt CampusFlowTable.Arn
-                - !Sub "${CampusFlowTable.Arn}/index/*"
+                - !Ref TableArn
+                - !Sub "${TableArn}/index/*"
             - Effect: Allow
               Action:
                 - s3:PutObject
@@ -601,7 +558,7 @@ Resources:
       Environment:
         Variables:
           STAGE: !Ref Stage
-          TABLE_NAME: !Sub "${AppName}-${Stage}"
+          TABLE_NAME: !Ref TableName
           AUTH_STORE: dynamodb
           COGNITO_REGION: !Ref CognitoRegion
           COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
@@ -617,8 +574,8 @@ Resources:
                 - dynamodb:DeleteItem
                 - dynamodb:Query
               Resource:
-                - !GetAtt CampusFlowTable.Arn
-                - !Sub "${CampusFlowTable.Arn}/index/*"
+                - !Ref TableArn
+                - !Sub "${TableArn}/index/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -715,11 +672,11 @@ Outputs:
     Description: Health Lambda function name
     Value: !Ref HealthFunction
   CampusFlowTableName:
-    Description: DynamoDB table name (existing table - import required before create)
-    Value: !Ref CampusFlowTable
+    Description: Existing DynamoDB table name (not managed by this stack)
+    Value: !Ref TableName
   CampusFlowTableArn:
-    Description: DynamoDB table ARN
-    Value: !GetAtt CampusFlowTable.Arn
+    Description: Existing DynamoDB table ARN (not managed by this stack)
+    Value: !Ref TableArn
   DocumentsBucketName:
     Description: Existing private documents S3 bucket name (manual)
     Value: !Ref DocumentsBucketName

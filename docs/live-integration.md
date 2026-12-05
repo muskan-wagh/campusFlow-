@@ -2,7 +2,13 @@
 
 Date: 2026-12-05
 AWS account: `245530645972`, caller `arn:aws:iam::245530645972:user/campusflow-developer`
-Regions: DynamoDB/Lambda/API `ap-south-1`, Cognito/S3 `ap-southeast-2`
+Regions: everything in `ap-southeast-2` (Sydney). Earlier revisions of this document put DynamoDB/Lambda/API in `ap-south-1`; that is superseded - see the note below.
+
+> **Region note (2026-12-05):** the deployment was consolidated on
+> `ap-southeast-2`. The DynamoDB table, Cognito pool and S3 bucket are all in
+> Sydney, and the SAM stack targets Sydney. `ap-south-1` is not used (an
+> Organizations SCP restricts DynamoDB there). Any `ap-south-1` reference below
+> is historical.
 
 This document records what was verified live, what is blocked, and the exact
 external action needed. Nothing in AWS was created, modified or deleted.
@@ -17,7 +23,7 @@ external action needed. Nothing in AWS was created, modified or deleted.
 | Tests | contracts 15, backend 92 (99 after this phase), web 18, mobile 18 - pass |
 | Typecheck / lint / build | All four packages pass |
 | Environment files | `backend/.env`, `frontend-web/.env.local`, `frontend-mobile/.env` exist and are gitignored |
-| Env values | Correct pool `ap-southeast-2_zw9E6Z13B`, web client `4b8civ9f1e403i2ntprfq73r5v`, mobile client `1ojrtiqjd91e4ge4iv6mj8vf8d`, table `CampusFlow-dev` (`ap-south-1`), Cognito `ap-southeast-2` |
+| Env values | Correct pool `ap-southeast-2_zw9E6Z13B`, web client `4b8civ9f1e403i2ntprfq73r5v`, mobile client `1ojrtiqjd91e4ge4iv6mj8vf8d`, table `CampusFlow-dev` and Cognito `ap-southeast-2` |
 | Secrets in git | None found (only `.env.example` files are tracked) |
 
 ## Phase 1 - Local integration verification (completed)
@@ -98,7 +104,7 @@ Optional IAM grant to let the agent inspect: attach a read-only policy with
 
 Denied read-only calls:
 
-- `dynamodb:DescribeTable` on `CampusFlow-dev` (ap-south-1)
+- `dynamodb:DescribeTable` on `CampusFlow-dev` (ap-south-1 at the time; the table is in ap-southeast-2)
 - `s3:HeadBucket`, `s3:GetBucketPublicAccessBlock`, `s3:GetBucketCORS` on
   `campusflow-dev-documents-muskan` (ap-southeast-2)
 
@@ -110,7 +116,7 @@ tested (owner/TPO/assigned recruiter only). SAM IAM scopes S3 to
 
 ### What you must do
 
-1. Console → DynamoDB → `CampusFlow-dev` (ap-south-1): confirm PK/SK, GSI1/GSI2
+1. Console → DynamoDB → `CampusFlow-dev` (ap-southeast-2): confirm PK/SK, GSI1/GSI2
    ACTIVE, TTL `ttl`, Streams `NEW_AND_OLD_IMAGES`, on-demand billing.
 2. Console → S3 → `campusflow-dev-documents-muskan` (ap-southeast-2): Block
    Public Access ON, CORS allows `PUT, GET, HEAD` from `http://localhost:3000`
@@ -144,7 +150,7 @@ click the verification link. In the SES sandbox you can then send **to verified
 addresses only** (including your own), with a daily quota. That is free at demo
 volume; production access and dedicated domains are not required. Set
 `EMAIL_ENABLED=true`, `SES_FROM_EMAIL=<verified address>` and optionally
-`SES_REGION` (defaults to `ap-south-1`). Email is not claimed as working until an
+`SES_REGION` (defaults to the deployment region, `ap-southeast-2`). Email is not claimed as working until an
 actual message is received.
 
 ## Phase 5 - Razorpay (TEST MODE)
@@ -159,6 +165,41 @@ To get test keys: create a Razorpay account at dashboard.razorpay.com, stay in
 No PAN, bank details or KYC are required for test-mode keys; KYC is only for
 live payments. Put `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` in `backend/.env`
 (never commit) and optionally a webhook secret under Developers → Webhooks.
+
+### Exact credentials needed for a future sandbox integration
+
+| Variable | Where it comes from | Secret? |
+|---|---|---|
+| `RAZORPAY_KEY_ID` | Dashboard → Account & Settings → API Keys (Test mode), e.g. `rzp_test_…` | No (sent to checkout) |
+| `RAZORPAY_KEY_SECRET` | Same page, shown once | **Yes - backend only** |
+| `RAZORPAY_WEBHOOK_SECRET` | Dashboard → Developers → Webhooks → create webhook with your own secret | **Yes - backend only** |
+
+### Webhook to configure in Razorpay after backend deployment
+
+- **Endpoint (POST):**
+  `https://<HttpApiId>.execute-api.ap-southeast-2.amazonaws.com/dev/v1/payments/webhook`
+  - `<HttpApiId>` is the `HttpApiId` stack output (or API Gateway → APIs).
+  - With a custom domain, use `https://<custom-domain>/v1/payments/webhook`; the
+    path `/v1/payments/webhook` is the route the backend serves.
+- **Events to subscribe:** `payment.captured`, `payment.failed`,
+  `refund.processed`. These are the events the backend acts on; others are
+  acknowledged and ignored.
+- **Signing secret:** enter a secret in Razorpay's webhook form and set the same
+  value as `RAZORPAY_WEBHOOK_SECRET` (SAM parameter `RazorpayWebhookSecret`).
+  This is **separate** from `RAZORPAY_KEY_SECRET`: webhook signatures are
+  HMAC-SHA256 of the raw request body with the webhook secret, while checkout
+  payment signatures use the API key secret.
+- Razorpay sends `X-Razorpay-Signature` and `X-Razorpay-Event-Id`; the backend
+  verifies the former against the raw body and uses the latter for replay
+  dedupe.
+
+Set `PAYMENTS_ENABLED=true` only when key id, key secret **and** webhook secret
+are all configured and the webhook is reachable; keep it `false` otherwise.
+Until then, order creation returns 503 `PAYMENTS_NOT_CONFIGURED` and webhook
+calls are rejected (fail closed) without affecting job applications or local
+mock-payment tests. Use SSM Parameter Store / Secrets Manager for the secrets
+when deploying, not `sam deploy --parameter-overrides` on a shared shell.
+Do **not** submit PAN, business KYC or bank details for this assessment.
 
 ## Phase 6 - Deployment package (prepared, not deployed)
 

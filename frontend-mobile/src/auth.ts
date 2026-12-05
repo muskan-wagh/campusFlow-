@@ -1,4 +1,17 @@
 import * as SecureStore from "expo-secure-store";
+import {
+  friendlyAuthError,
+  initiateAuthPayload,
+  isUserNotFound,
+  parseAuthResult,
+  parseInitiateAuth,
+  parseRefreshResult,
+  refreshAuthPayload,
+  respondToChallengePayload,
+  signUpPayload,
+} from "./auth-otp";
+
+export { friendlyAuthError };
 
 export type AuthMode = "cognito" | "local-dev";
 export type LocalDevRole = "STUDENT" | "TPO" | "RECRUITER";
@@ -14,7 +27,7 @@ export type AuthTokens = {
 };
 const TOKEN_KEY = "campusflow_auth_tokens";
 
-const region = process.env.EXPO_PUBLIC_COGNITO_REGION || "ap-south-1";
+const region = process.env.EXPO_PUBLIC_COGNITO_REGION || "ap-southeast-2";
 const clientId = process.env.EXPO_PUBLIC_COGNITO_CLIENT_ID || "";
 
 export function isCognitoConfigured() { return Boolean(clientId); }
@@ -65,17 +78,15 @@ async function cognitoRequest<T>(target: string, body: unknown): Promise<T> {
 
 async function signUpStudent(email: string) {
   const randomPassword = `Cf!${Date.now()}Aa1${Math.random().toString(36).slice(2)}`;
-  await cognitoRequest("SignUp", { ClientId: clientId, Username: email, Password: randomPassword, UserAttributes: [{ Name: "email", Value: email }] });
+  await cognitoRequest("SignUp", signUpPayload(email, randomPassword, clientId));
 }
 
 async function initiateEmailOtp(email: string) {
-  const data = await cognitoRequest<any>("InitiateAuth", {
-    AuthFlow: "USER_AUTH",
-    ClientId: clientId,
-    AuthParameters: { USERNAME: email, PREFERRED_CHALLENGE: "EMAIL_OTP" },
-  });
-  if (!data.Session) throw new Error("No auth session returned. Check Cognito USER_AUTH/EMAIL_OTP configuration.");
-  return { session: data.Session as string };
+  const data = await cognitoRequest<Parameters<typeof parseInitiateAuth>[0]>(
+    "InitiateAuth",
+    initiateAuthPayload(email, clientId),
+  );
+  return parseInitiateAuth(data);
 }
 
 export async function startEmailOtpSignIn(email: string): Promise<{ session: string }> {
@@ -83,8 +94,8 @@ export async function startEmailOtpSignIn(email: string): Promise<{ session: str
   const normalized = email.trim().toLowerCase();
   try {
     return await initiateEmailOtp(normalized);
-  } catch (err: any) {
-    if (String(err?.code).includes("UserNotFound")) {
+  } catch (err) {
+    if (isUserNotFound(err)) {
       await signUpStudent(normalized);
       return await initiateEmailOtp(normalized);
     }
@@ -93,24 +104,51 @@ export async function startEmailOtpSignIn(email: string): Promise<{ session: str
 }
 
 export async function confirmEmailOtp(email: string, session: string, code: string): Promise<AuthTokens> {
-  const data = await cognitoRequest<any>("RespondToAuthChallenge", {
-    ClientId: clientId,
-    ChallengeName: "EMAIL_OTP",
-    Session: session,
-    ChallengeResponses: { USERNAME: email.trim().toLowerCase(), EMAIL_OTP_CODE: code.trim() },
-  });
-  const result = data.AuthenticationResult;
-  if (!result?.AccessToken || !result?.IdToken) throw new Error("OTP verification did not return tokens.");
-  const tokens: AuthTokens = {
-    accessToken: result.AccessToken,
-    idToken: result.IdToken,
-    refreshToken: result.RefreshToken,
-    expiresAt: Date.now() + (result.ExpiresIn ?? 3600) * 1000,
-    mode: "cognito",
-    email: email.trim().toLowerCase(),
-  };
+  const data = await cognitoRequest<Parameters<typeof parseAuthResult>[0]>(
+    "RespondToAuthChallenge",
+    respondToChallengePayload(email, session, code, clientId),
+  );
+  const parsed = parseAuthResult(data);
+  const tokens: AuthTokens = { ...parsed, mode: "cognito", email: email.trim().toLowerCase() };
   await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(tokens));
   return tokens;
+}
+
+let refreshInFlight: Promise<AuthTokens> | null = null;
+
+/** Refreshes the Cognito session using the stored refresh token. */
+export async function refreshTokens(): Promise<AuthTokens> {
+  const current = await getTokens();
+  if (!current?.refreshToken) throw new Error("No refresh token available.");
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const data = await cognitoRequest<Parameters<typeof parseRefreshResult>[0]>(
+        "InitiateAuth",
+        refreshAuthPayload(current.refreshToken as string, clientId),
+      );
+      const parsed = parseRefreshResult(data, current.refreshToken);
+      const next: AuthTokens = { ...current, ...parsed };
+      await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(next));
+      return next;
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+/** Returns a usable access token, refreshing shortly before expiry when possible. */
+export async function getValidAccessToken(): Promise<string | null> {
+  const tokens = await getTokens();
+  if (!tokens) return null;
+  if (tokens.mode === "local-dev" || !tokens.refreshToken || tokens.expiresAt - 60_000 > Date.now()) {
+    return tokens.accessToken;
+  }
+  try {
+    return (await refreshTokens()).accessToken;
+  } catch {
+    return null;
+  }
 }
 
 export async function getTokens(): Promise<AuthTokens | null> {
@@ -126,15 +164,4 @@ export async function getAuthMode(): Promise<AuthMode | null> {
 }
 export async function signOut() {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
-}
-
-export function friendlyAuthError(err: unknown): string {
-  const code = (err as any)?.code ?? "";
-  const message = err instanceof Error ? err.message : "Something went wrong";
-  if (code.includes("CodeMismatch")) return "The code you entered is incorrect. Please try again.";
-  if (code.includes("ExpiredCode") || code.includes("SessionExpired")) return "The code has expired. Please request a new one.";
-  if (code.includes("NotAuthorized")) return "Sign-in was not authorized. Please try again.";
-  if (code.includes("TooManyRequests") || code.includes("LimitExceeded")) return "Too many attempts. Please wait and try again.";
-  if (code.includes("UserNotFound")) return "No account found for this email.";
-  return message;
 }

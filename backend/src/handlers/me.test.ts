@@ -29,7 +29,7 @@ const identity: AuthenticatedIdentity = {
   email: "student@example.edu",
   emailVerified: true,
   tokenUse: "id",
-  issuer: "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_test",
+  issuer: "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_test",
   clientId: "client1",
   groups: [],
   rawClaims: { sub: "sub-123", email: "student@example.edu" },

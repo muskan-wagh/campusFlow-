@@ -1,92 +1,106 @@
-# CampusFlow Deployment (SAM Baseline)
+# CampusFlow Deployment (AWS SAM, Sydney)
 
-> Status: **Task 1.4 prepared, NOT deployed/imported**. No AWS resources were deployed or imported by the agent. The existing DynamoDB table `CampusFlow-dev` must be preserved.
+> Status: **prepared, NOT deployed**. No AWS resources were created or modified.
+> Deployment requires explicit approval from the project owner.
 
-## Prerequisites
+## Verified architecture (2026-12-05)
 
-- AWS CLI configured (credentials/SSO) for the target account
-- AWS SAM CLI installed
-- Node.js 20+ and pnpm installed
-- Primary stack region: `ap-south-1` (DynamoDB, Lambda, API Gateway)
-- Existing Cognito User Pool and documents S3 bucket live in `ap-southeast-2`
-  (cross-region reference only - see the readiness review below)
+Everything runs in **`ap-southeast-2` (Sydney)**:
 
-Verify:
+| Resource | Identifier | Region | Ownership |
+|---|---|---|---|
+| Cognito User Pool | `ap-southeast-2_zw9E6Z13B` (`CampusFlow`) | ap-southeast-2 | Manual / existing |
+| Cognito web client | `4b8civ9f1e403i2ntprfq73r5v` | ap-southeast-2 | Manual / existing |
+| Cognito mobile client | `1ojrtiqjd91e4ge4iv6mj8vf8d` | ap-southeast-2 | Manual / existing |
+| DynamoDB table | `CampusFlow-dev` | ap-southeast-2 | Manual / existing |
+| S3 documents bucket | `campusflow-dev-documents-muskan` | ap-southeast-2 | Manual / existing |
+| SAM stack (`campusflow-dev`) | Lambda, HTTP API, WebSocket API, alarms | ap-southeast-2 | Created by this deployment |
 
-```bash
-aws --version
-sam --version
-node --version
-pnpm --version
-```
+`ap-south-1` is **not** used: an Organizations SCP restricts DynamoDB there.
+The region split that earlier revisions of this document described no longer
+applies; the region settings remain independently configurable for portability.
+
+### Verified existing-resource facts
+
+DynamoDB `CampusFlow-dev` (read-only inspection):
+- Status ACTIVE, on-demand billing, PK/SK String
+- GSI1 (`GSI1PK`/`GSI1SK`, ALL) and GSI2 (`GSI2PK`/`GSI2SK`, ALL), both ACTIVE
+- TTL enabled on attribute `ttl`
+- Streams `NEW_AND_OLD_IMAGES`
+- PITR **disabled**, deletion protection **disabled** (enabling either is a separate approved change)
+- Item count 0 at inspection time
+
+Cognito (`CampusFlow`, ESSENTIALS tier): email usernames, `PASSWORD` + `EMAIL_OTP`
+first factors, self-registration enabled, MFA off, `COGNITO_DEFAULT` email
+sender, deletion protection active, groups `STUDENT`/`TPO`/`RECRUITER`, **zero
+users**, and both documented clients have no client secret. A third client
+`7l5mcb8k94dqdfro9aednvon13` exists but is not allowed by the backend.
+
+S3: Block Public Access all on, no bucket policy, SSE-S3, versioning disabled,
+CORS currently `http://localhost:3000` only.
+
+## SAM template inventory (`infra/sam/template.yaml`)
+
+Created by the first deploy:
+- CloudFormation stack `campusflow-dev`
+- HTTP API + `dev` stage (CORS allowlist, throttling 50 rps / 100 burst)
+- WebSocket API + stage for in-app realtime notifications
+- 6 Lambda functions: `health`, `me`, `student-profile`, `resume-files`,
+  `core-api`, `ws-connect` (Node.js 24, arm64)
+- 6 Lambda execution roles (least-privilege inline policies)
+- 4 explicit CloudWatch log groups (14-day retention; 2 functions use implicit groups)
+- 6 CloudWatch alarms (Lambda errors/throttles, HTTP API 5xx)
+- SAM artifact S3 bucket (`resolve_s3 = true`)
+
+Referenced only (never created/imported by the stack):
+- DynamoDB `CampusFlow-dev` via `TableName` / `TableArn` parameters
+- S3 `campusflow-dev-documents-muskan` via `DocumentsBucketName`
+- Cognito pool and clients via `Cognito*` parameters
+
+No VPC, NAT gateway, EC2, RDS, load balancer, Route 53 zone, ACM certificate,
+SES identity or Cognito resource is created.
 
 ## Safety rules (mandatory)
 
-- **Do not recreate, delete, or replace** the existing DynamoDB table `CampusFlow-dev`.
-- **Do not deploy or import** without explicit approval.
-- The SAM template defines `CampusFlowTable` for **CloudFormation resource import only** (`DeletionPolicy: Retain`, `UpdateReplacePolicy: Retain`).
-- Never run `sam sync` against this stack before the import plan is reviewed.
-- No secrets in templates, params, or git. Use SSM Parameter Store / Secrets Manager for secrets (Razorpay later).
+- Never create, import, replace or delete the existing DynamoDB table, Cognito
+  pool/clients or S3 bucket.
+- Never run `sam sync` against this stack.
+- Review every change set: it must contain only `Add` entries (plus updates to
+  stack-managed resources). No existing resource should ever appear.
+- No secrets in the template, parameter files or git.
 
-## Existing manual DynamoDB table (must match template)
-
-| Setting | Value |
-|---|---|
-| Table name | `CampusFlow-dev` |
-| Region | `ap-south-1` |
-| Partition key | `PK` (String) |
-| Sort key | `SK` (String) |
-| Billing mode | On-demand |
-| TTL | `ttl` (enabled) |
-| GSI1 | `GSI1PK` / `GSI1SK`, projection ALL, ACTIVE |
-| GSI2 | `GSI2PK` / `GSI2SK`, projection ALL, ACTIVE |
-| Streams | `NEW_AND_OLD_IMAGES` (enabled) |
-
-## Baseline resources in template (`infra/sam/template.yaml`)
-
-- HTTP API Gateway (API Gateway v2) with CORS allowlist and throttling
-- Lambda functions (Node.js 24, arm64, esbuild bundles from `backend/dist-lambda`):
-  `health`, `me`, `student-profile`, `resume-files`, `core-api` (catch-all
-  `/v1/{proxy+}`), `ws-connect`
-- WebSocket API (`$connect` / `$disconnect`) used for realtime notifications
-- CloudWatch log groups (14-day retention) and error/throttle/5xx alarms
-- DynamoDB single-table resource definition (import-ready; matches existing table)
-- Existing documents S3 bucket is **referenced by parameter**, not created
-- Existing Cognito pool/app clients/groups are referenced by parameters only
-  (not managed by this stack)
-
-## Validate / build (safe, no AWS changes)
-
-From repo root:
+## Build and validate (safe, no AWS changes)
 
 ```bash
-pnpm --filter backend build
+pnpm --filter backend build:lambda
 sam validate --lint -t infra/sam/template.yaml
 sam build -t infra/sam/template.yaml
 ```
 
-Expected: template validates and build artifacts are produced under `.aws-sam/`.
-
-## Deploy (BLOCKED until explicit approval + DynamoDB import)
-
-The health function and supporting resources can only be deployed safely after the existing DynamoDB table is imported into the stack (or the template is temporarily adjusted with an approved plan). **Do not run deploy blindly.**
-
-### Approved import + deploy plan (future, explicit approval required)
-
-1. Confirm the real table properties still match `infra/sam/template.yaml` exactly.
-2. Create an import change set for `CampusFlowTable` (resource identifier: `TableName=CampusFlow-dev`).
-3. Execute import; verify stack reaches a stable state.
-4. Run drift detection on the imported table resource.
-5. Deploy remaining baseline resources:
+## Deploy (only after explicit approval)
 
 ```bash
-sam deploy --config-file infra/sam/samconfig.toml --config-env dev
+# 1. Create a change set without executing it
+sam deploy --config-file infra/sam/samconfig.toml --config-env dev \
+  --no-execute-changeset
+
+# 2. Review it
+aws cloudformation list-change-sets --stack-name campusflow-dev --region ap-southeast-2
+aws cloudformation describe-change-set --stack-name campusflow-dev \
+  --change-set-name <change-set-name> --region ap-southeast-2
+
+# 3. Execute only the reviewed change set
+aws cloudformation execute-change-set --stack-name campusflow-dev \
+  --change-set-name <change-set-name> --region ap-southeast-2
 ```
 
-6. Smoke test:
+First deploy is a `CREATE` change set: everything is `Add`. If an existing
+resource ever appears in the change set, stop.
+
+Smoke test after deployment:
 
 ```bash
-curl -sS "<HealthApiUrl>"
+curl -sS "https://<api-id>.execute-api.ap-southeast-2.amazonaws.com/dev/v1/health"
 ```
 
 Expected response shape:
@@ -101,170 +115,53 @@ Expected response shape:
 }
 ```
 
-## Observability
+## Parameters
 
-- Structured JSON logs from Lambda (`timestamp`, `level`, `message`, `service`, `stage`, `requestId`).
-- Request correlation: API Gateway request ID is used as `requestId` (also returned in `x-request-id` header).
-- CloudWatch alarms (dev baseline): health Lambda Errors/Throttles, HTTP API 5xx.
-- Dashboard naming convention (when created): `${AppName}-${Stage}-ops` (e.g. `CampusFlow-dev-ops`).
+`infra/sam/params/dev.json` (or the `parameter_overrides` in
+`infra/sam/samconfig.toml`) supplies:
 
-## Environment variables
+| Parameter | Dev value |
+|---|---|
+| `TableName` / `TableArn` | `CampusFlow-dev` / `arn:aws:dynamodb:ap-southeast-2:245530645972:table/CampusFlow-dev` |
+| `DocumentsBucketName` / `DocumentsBucketRegion` | `campusflow-dev-documents-muskan` / `ap-southeast-2` |
+| `CognitoRegion` / `CognitoUserPoolId` | `ap-southeast-2` / `ap-southeast-2_zw9E6Z13B` |
+| `CognitoUserPoolClientId` / `CognitoMobileClientId` | web / mobile client ids |
+| `CognitoJwtIssuer` | `https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B` |
+| `CorsAllowedOrigins` | localhost today; **must include the Vercel origin** |
+| `AppBaseUrl` | localhost today; **must be the Vercel origin** |
+| `EmailEnabled` / `SesFromEmail` / `SesRegion` | `false` / empty / `ap-southeast-2` |
+| `PaymentsEnabled` | `false` |
 
-### Web (`frontend-web/.env.local`)
+Lambda receives `AWS_REGION=ap-southeast-2` from the runtime (reserved
+variable), and `TABLE_NAME` from the parameter. `DOCUMENTS_BUCKET_REGION` is set
+explicitly so the S3 client signs URLs for the bucket region.
 
-```env
-NEXT_PUBLIC_APP_NAME=CampusFlow
-NEXT_PUBLIC_API_BASE_URL=https://<api-id>.execute-api.ap-south-1.amazonaws.com/dev/v1
-```
+## CORS
 
-### Mobile (`frontend-mobile/.env`)
+- API Gateway: `CorsAllowedOrigins` (SAM).
+- S3 presigned uploads/downloads from the browser: bucket CORS must allow the
+  exact Vercel origin with `PUT, GET, HEAD` and `content-type` headers. Current
+  rule allows only `http://localhost:3000`; updating it requires approval.
 
-```env
-EXPO_PUBLIC_APP_NAME=CampusFlow
-EXPO_PUBLIC_API_BASE_URL=https://<api-id>.execute-api.ap-south-1.amazonaws.com/dev/v1
-```
+## Cost (demo volume)
 
-### Backend (Lambda via SAM globals)
+Lambda, HTTP/WebSocket API, DynamoDB, S3 and CloudWatch are covered by free-tier
+or negligible usage; worst case is roughly $0–1/month (6 CloudWatch alarms at
+$0.10 each if the free tier is exhausted, plus a few cents of S3). No NAT,
+EC2, RDS, ALB or paid monitoring. Vercel Hobby and EAS free plans are $0 subject
+to their limits. SES and Razorpay live mode stay disabled.
 
-- `STAGE`
-- `SERVICE_NAME`
-- `TABLE_NAME`
-- `DOCUMENTS_BUCKET_NAME` (existing manual bucket, e.g. `campusflow-dev-documents-muskan`)
-- `DOCUMENTS_BUCKET_REGION` (e.g. `ap-southeast-2`; S3 bucket region may differ from DynamoDB `ap-south-1`)
-- `LOG_LEVEL`
+## Manual checklist
 
-### Secrets (never in git)
-
-Store in AWS SSM Parameter Store / Secrets Manager (Task 11+):
-- Razorpay key id/secret/webhook secret
-- Any future third-party credentials
-
----
-
-## Deployment readiness review (2026-12-05)
-
-### Verified locally (no AWS changes)
-
-| Check | Command | Result |
-|---|---|---|
-| Backend build | `pnpm --filter backend build` | pass |
-| Lambda bundles | `pnpm --filter backend build:lambda` | pass (`backend/dist-lambda`) |
-| SAM validate | `sam validate --lint -t infra/sam/template.yaml` | valid |
-| SAM build | `sam build -t infra/sam/template.yaml` | Build Succeeded |
-
-### Existing AWS resources (must be preserved, never recreated)
-
-| Resource | Identifier | Region | Strategy |
-|---|---|---|---|
-| DynamoDB table | `CampusFlow-dev` | `ap-south-1` | CloudFormation **import** into the stack (Retain). Template properties must match exactly. |
-| Cognito User Pool | `ap-southeast-2_zw9E6Z13B` | `ap-southeast-2` | Reference via parameters. **Cannot be imported** into an `ap-south-1` stack (CloudFormation is regional). |
-| Cognito web client | `4b8civ9f1e403i2ntprfq73r5v` | `ap-southeast-2` | Parameter/env only. |
-| Cognito mobile client | `1ojrtiqjd91e4ge4iv6mj8vf8d` | `ap-southeast-2` | Parameter/env only. |
-| S3 documents bucket | `campusflow-dev-documents-muskan` | `ap-southeast-2` | Parameter `DocumentsBucketName`; never create a second bucket. |
-
-### Blockers before any deployment (require explicit approval)
-
-1. **DynamoDB import**: create an import change set for `CampusFlowTable`
-   (identifier `TableName=CampusFlow-dev`), execute it, then run drift
-   detection. The template properties must match the real table exactly.
-2. **SAM artifact bucket**: `sam deploy` creates/uses an S3 bucket for artifacts
-   (`resolve_s3 = true`). This is billed storage (pennies) - flag before
-   proceeding.
-3. **Secrets**: Razorpay keys must be supplied via parameters/SSM, never committed.
-4. **SSM/managed policy**: the deploying principal needs CloudFormation, Lambda,
-   API Gateway, IAM role, CloudWatch and S3 artifact permissions. That policy is
-   not attached yet (see `infra/iam/README.md`).
-
-### Cognito reconciliation (done in the template)
-
-The Sydney User Pool cannot be imported into an `ap-south-1` CloudFormation stack.
-The template no longer declares any `AWS::Cognito::*` resources; it references
-the existing pool and both app clients through parameters
-(`CognitoRegion`, `CognitoUserPoolId`, `CognitoUserPoolClientId`,
-`CognitoMobileClientId`, `CognitoJwtIssuer`). Deploying can no longer create a
-duplicate pool. The pool, groups and clients stay managed manually.
-
-### Change inventory (what a first deploy would create)
-
-| Resource | Action | Notes |
-|---|---|---|
-| `CampusFlowTable` | **Import** (exists) | Never replace; Retain policies |
-| HTTP API, WebSocket API, stages | Create | Names include stage `dev` |
-| 6 Lambda functions + log groups | Create | arm64, nodejs24.x, 14-day logs |
-| Lambda execution IAM roles | Create | Least privilege, scoped S3/DynamoDB |
-| CloudWatch alarms | Create | ~5 alarms |
-| API Gateway routes | Create | See `docs/api-conventions.md` |
-| Cognito | **No action** | Referenced by parameters only |
-| Documents S3 bucket | **No action** | Referenced by parameter only |
-
-### DynamoDB import plan (do not execute yet)
-
-```bash
-# 1. Verify the template matches the real table (after IAM inspection access)
-AWS_PROFILE=campusflow ./scripts/aws-inspect.sh
-
-# 2. Create the stack with ONLY the importable resource via a change set
-aws cloudformation create-change-set \
-  --stack-name campusflow-dev \
-  --change-set-name import-campusflow-table \
-  --change-set-type IMPORT \
-  --resources-to-import '[{"ResourceType":"AWS::DynamoDB::Table","LogicalResourceId":"CampusFlowTable","ResourceIdentifier":{"TableName":"CampusFlow-dev"}}]' \
-  --template-body file://.aws-sam/build/template.yaml \
-  --capabilities CAPABILITY_IAM \
-  --region ap-south-1
-
-# 3. Inspect the change set: expect "Import" for CampusFlowTable only
-aws cloudformation describe-change-set --stack-name campusflow-dev \
-  --change-set-name import-campusflow-table --region ap-south-1
-
-# 4. Only after approval: execute
-aws cloudformation execute-change-set --stack-name campusflow-dev \
-  --change-set-name import-campusflow-table --region ap-south-1
-```
-
-If the change set shows any *Replace* or *Delete* for `CampusFlowTable`, stop.
-
-### Cost implications (zero-cost assessment)
-
-| Service | Configuration | Expected cost |
-|---|---|---|
-| Lambda | 256-512 MB arm64, on-demand, low demo traffic | Free tier covers the demo |
-| API Gateway HTTP API | Pay per request | Free tier covers the demo |
-| WebSocket API | Pay per message/connection minute | Negligible for a demo |
-| DynamoDB | On-demand, tiny dataset | Free tier |
-| S3 | Existing bucket, few MB | Negligible |
-| CloudWatch | 14-day logs, a few alarms | Alarms beyond the free tier are ~$0.10/alarm-month |
-| Cognito | Existing pool, email OTP | Free tier |
-| SES | Disabled (`EMAIL_ENABLED=false`) | $0 |
-| NAT/EC2/RDS/ALB | Not used | $0 |
-
-Do not enable SES production, NAT Gateway, EC2, RDS or paid load balancers.
-
-### Deployment commands (only after approval)
-
-```bash
-# 1. Build backend bundles and SAM artifacts
-pnpm --filter backend build:lambda
-sam build -t infra/sam/template.yaml
-
-# 2. Review the change set without executing
-sam deploy --config-file infra/sam/samconfig.toml --config-env dev \
-  --no-execute-changeset
-
-# 3. Execute only after reviewing the change set
-sam deploy --config-file infra/sam/samconfig.toml --config-env dev
-```
-
-### Manual deployment checklist
-
-- [ ] Explicit approval received for AWS changes.
-- [ ] Cognito references converted to parameters (no duplicate pool/clients).
-- [ ] DynamoDB `CampusFlow-dev` imported with Retain; drift detection clean.
-- [ ] S3 bucket settings verified: Block Public Access ON, encryption, versioning,
-      CORS for the web origin (`PUT/GET/HEAD`).
-- [ ] Razorpay test keys + webhook secret stored safely (SSM/Secrets Manager).
-- [ ] `sam deploy --no-execute-changeset` reviewed (no resource replacement).
-- [ ] Deploy executed; stack status `CREATE_COMPLETE`/`UPDATE_COMPLETE`.
-- [ ] Web/mobile `.env` updated with the API URL and Cognito ids.
-- [ ] Smoke test `GET /v1/health`; sign in with OTP; upload a resume; run the demo.
-- [ ] CloudWatch alarms visible; logs retained 14 days.
+- [ ] Explicit approval for AWS changes.
+- [ ] Read-only inspection confirms existing resources (done for Cognito/S3/table; re-check before deploy).
+- [ ] Deployment IAM policy attached (separate from the read-only policy).
+- [ ] Vercel production origin chosen; `CorsAllowedOrigins` and `AppBaseUrl` set.
+- [ ] Razorpay test keys provided (optional) via SSM/Secrets Manager, never git.
+- [ ] `sam deploy --no-execute-changeset` reviewed: only Add entries.
+- [ ] Stack status `CREATE_COMPLETE`.
+- [ ] Health endpoint returns 200.
+- [ ] Web/mobile env files updated with the API, Cognito and WS values.
+- [ ] Cognito test user per role created manually; OTP sign-in verified.
+- [ ] Resume upload/download verified through the real bucket.
+- [ ] In-app notifications verified; CloudWatch alarms visible.

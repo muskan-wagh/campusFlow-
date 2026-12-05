@@ -14,7 +14,7 @@ claimed as verified unless it was actually exercised.
 |---|---|
 | `pnpm typecheck` (all packages) | pass |
 | `pnpm lint` (all packages) | pass |
-| `pnpm test` | contracts 15, backend 99, web 18, mobile 18 - all pass |
+| `pnpm test` | contracts 15, backend 109, web 34, mobile 29 - all pass (187 total) |
 | `pnpm --filter backend test:coverage` | see latest run (>= 90% lines) |
 | `pnpm build` | pass (Next.js production build, 33 routes) |
 | `pnpm --filter backend build:lambda` | pass |
@@ -97,9 +97,11 @@ fakes, but were not exercised against live services:
 ## 4. Blocked by AWS permissions or approval
 
 - Any SAM deployment (`sam deploy`) - **explicitly forbidden** without approval.
-- CloudFormation import of the existing `CampusFlow-dev` table.
-- Cognito template reconciliation (cross-region pool cannot be imported into the
-  `ap-south-1` stack; deploying as-is would create duplicates).
+- CloudFormation import of the existing `CampusFlow-dev` table - no longer
+  planned: the table is referenced via `TableName`/`TableArn` parameters and is
+  not managed by the stack.
+- Cognito template reconciliation - done: the template declares no Cognito
+  resources and references the existing pool/clients through parameters.
 - Verification of the existing S3 bucket policy, CORS, encryption and Block
   Public Access.
 - End-to-end testing against deployed API Gateway/Lambda.
@@ -130,6 +132,6 @@ fakes, but were not exercised against live services:
 ## Assessment status
 
 The repository is feature-complete for the documented scope, fully green on
-typecheck, lint, tests and builds, with a 90.12% backend line coverage. The
+typecheck, lint, tests and builds. The
 remaining gaps are environment-dependent (AWS deployment, live credentials,
 device testing) and are explicitly listed above rather than assumed.

@@ -22,7 +22,7 @@ const PENDING_EMAIL_KEY = "campusflow.auth.pendingEmail";
 const PENDING_SESSION_KEY = "campusflow.auth.pendingSession";
 
 export function getCognitoConfig(): CognitoConfig {
-  const region = process.env.NEXT_PUBLIC_COGNITO_REGION || "ap-south-1";
+  const region = process.env.NEXT_PUBLIC_COGNITO_REGION || "ap-southeast-2";
   const clientId = process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID || "";
   return { region, clientId };
 }
@@ -175,6 +175,67 @@ export async function confirmEmailOtp(email: string, session: string, code: stri
   storeTokens(tokens);
   clearPendingAuth();
   return tokens;
+}
+
+let refreshInFlight: Promise<AuthTokens> | null = null;
+
+/**
+ * Refreshes the Cognito session with the stored refresh token. Cognito returns
+ * new access/id tokens (and only a new refresh token if rotation is enabled),
+ * so the existing refresh token is kept when none is returned.
+ */
+export async function refreshTokens(): Promise<AuthTokens> {
+  const current = getTokens();
+  if (!current?.refreshToken) throw new Error("No refresh token available.");
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const { clientId } = getCognitoConfig();
+      if (!clientId) throw new Error("Cognito client ID is not configured.");
+      const data = await cognitoRequest<{
+        AuthenticationResult?: {
+          AccessToken?: string;
+          IdToken?: string;
+          RefreshToken?: string;
+          ExpiresIn?: number;
+        };
+      }>("InitiateAuth", {
+        AuthFlow: "REFRESH_TOKEN_AUTH",
+        ClientId: clientId,
+        AuthParameters: { REFRESH_TOKEN: current.refreshToken },
+      });
+      const result = data.AuthenticationResult;
+      if (!result?.AccessToken || !result.IdToken) throw new Error("Token refresh did not return tokens.");
+      const next: AuthTokens = {
+        ...current,
+        accessToken: result.AccessToken,
+        idToken: result.IdToken,
+        refreshToken: result.RefreshToken ?? current.refreshToken,
+        expiresAt: Date.now() + (result.ExpiresIn ?? 3600) * 1000,
+      };
+      storeTokens(next);
+      return next;
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+/**
+ * Returns a usable access token, refreshing it shortly before expiry when a
+ * refresh token is available. Local-dev tokens are never refreshed.
+ */
+export async function getValidAccessToken(): Promise<string | null> {
+  const tokens = getTokens();
+  if (!tokens) return null;
+  if (tokens.localDev || !tokens.refreshToken || tokens.expiresAt - 60_000 > Date.now()) {
+    return tokens.accessToken;
+  }
+  try {
+    return (await refreshTokens()).accessToken;
+  } catch {
+    return null;
+  }
 }
 
 export function storeTokens(tokens: AuthTokens) {

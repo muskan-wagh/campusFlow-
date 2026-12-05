@@ -122,6 +122,19 @@ describe("PaymentService", () => {
     await expect(core.services.payments.webhook(body, "bad", "evt_2")).rejects.toMatchObject({ code: "INVALID_WEBHOOK_SIGNATURE" });
   });
 
+  it("rejects webhooks cleanly when the webhook secret is not configured", async () => {
+    const actor = await studentActor();
+    const order = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    provider.webhookSecret = "";
+    const body = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_no_secret", order_id: order.razorpayOrderId, amount: order.amountMinor } } },
+    });
+    await expect(core.services.payments.webhook(body, "anything", "evt_no_secret"))
+      .rejects.toMatchObject({ code: "INVALID_WEBHOOK_SIGNATURE" });
+    expect((await core.services.payments.getPayment(actor, order.paymentId)).status).toBe("PENDING");
+  });
+
   it("supports partial and full refunds with TPO-only access", async () => {
     const actor = await studentActor();
     const { order } = await capturedPayment(actor);
@@ -148,6 +161,21 @@ describe("PaymentService", () => {
     await expect(core.services.payments.listAllPayments(actor, {})).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await core.services.payments.getPayment(actor, order.paymentId)).userId).toBe(actor.userId);
     expect(other.userId).toBe(actor.userId);
+  });
+
+  it("verifies the same payment idempotently without creating a duplicate", async () => {
+    const actor = await studentActor();
+    const { order, verified } = await capturedPayment(actor);
+    const again = await core.services.payments.verifyPayment(actor, {
+      paymentId: order.paymentId,
+      razorpayOrderId: order.razorpayOrderId,
+      razorpayPaymentId: "pay_1",
+      razorpaySignature: `sig_${order.razorpayOrderId}_pay_1`,
+    }, "req-3");
+    expect(again.status).toBe("CAPTURED");
+    expect(again.paymentId).toBe(verified.paymentId);
+    const mine = await core.services.payments.listMyPayments(actor, {});
+    expect(mine.items).toHaveLength(1);
   });
 
   it("rejects order and amount mismatches from the provider", async () => {

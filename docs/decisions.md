@@ -4,7 +4,7 @@
 
 - **Package manager:** pnpm (single root lockfile).
 - **Repository structure:** company-mandated structure (`frontend-web`, `frontend-mobile`, `backend`, `infra/sam`, `tests`, `packages/contracts`, `docs/tasks`, `.github`, `.agents`).
-- **AWS region:** `ap-south-1`.
+- **AWS region:** `ap-south-1` (superseded 2026-12-05 – see Region update below).
 - **Scope:** single-college initial implementation (extensible design).
 - **Backend:** single shared AWS backend for both Next.js web and React Native mobile. Backend is source of truth for RBAC, eligibility, status transitions, files, and payments.
 - **Auth (planned):** real AWS Cognito email OTP for student registration/login.
@@ -31,3 +31,16 @@
 - **Observability baseline:** structured JSON logs (`timestamp/level/message/service/stage/requestId`), request correlation via `x-request-id` / API Gateway request ID, 14-day log retention for health function, CloudWatch alarms for Lambda Errors/Throttles and API 5xx.
 - **DynamoDB IaC safety:** existing manually created `CampusFlow-dev` table is represented in SAM as an import-ready resource with `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain`. **No deploy/import executed without explicit approval**. Template properties must match the real table exactly before import.
 - **S3 baseline:** private documents bucket with Block Public Access, SSE-S3, versioning, and CORS for presigned uploads (no public object access).
+
+## Region and resource reconciliation (2026-12-05)
+
+- **Deployment region:** `ap-southeast-2` (Sydney) for the CloudFormation/SAM stack
+  (Lambda, API Gateway, WebSocket, CloudWatch) and for the existing DynamoDB
+  table, Cognito User Pool and documents S3 bucket. `ap-south-1` is not used for
+  this deployment; an Organizations SCP restricts DynamoDB there.
+- **DynamoDB ownership:** the existing `CampusFlow-dev` table is referenced by
+  `TableName`/`TableArn` parameters. It is deliberately NOT declared in the SAM
+  template and is never imported, created, replaced or deleted by the stack.
+- **S3 versioning:** the existing bucket currently has versioning disabled (it
+  was assumed enabled in the Task 1.4 note above). Enabling it is a separate,
+  approval-gated bucket modification.

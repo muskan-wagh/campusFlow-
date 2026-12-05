@@ -1,6 +1,6 @@
 # CampusFlow DynamoDB Data Model (Task 1.3)
 
-This document finalizes the **single-table DynamoDB design** for CampusFlow (single college, `ap-south-1`, AWS SAM/Lambda backend). It is a design/spec artifact for Task 1.3: **no DynamoDB table is created and no AWS resources are deployed**.
+This document finalizes the **single-table DynamoDB design** for CampusFlow (single college, `ap-southeast-2`, AWS SAM/Lambda backend). It is a design/spec artifact for Task 1.3: **no DynamoDB table is created and no AWS resources are deployed**.
 
 ## 1) Goals and constraints
 

@@ -49,6 +49,8 @@ describe("resume files handler", () => {
     expect(body.method).toBe("PUT");
     expect(body.uploadUrl).toContain("s3.example.test");
     expect(body.requiredHeaders["Content-Type"]).toBe("application/pdf");
+    expect(body.expiresInSeconds).toBe(300);
+    expect(body.maxSizeBytes).toBe(5 * 1024 * 1024);
     expect(s3.puts).toHaveLength(1);
     expect(s3.puts[0].bucket).toBe("test-bucket");
     expect(s3.puts[0].key).toContain("resumes/");
@@ -186,6 +188,7 @@ describe("resume files handler", () => {
     await ownerService.authenticateAndProvision(student);
     const ownerDl = await resumeFilesHandler(event("GET", `/v1/files/${created.fileId}/download-url`), ctx("GET", `/v1/files/${created.fileId}/download-url`));
     expect(ownerDl.statusCode).toBe(200);
+    expect(JSON.parse(ownerDl.body).expiresInSeconds).toBe(300);
 
     // TPO
     _resetResumeFilesHandlerState();

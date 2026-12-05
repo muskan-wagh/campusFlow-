@@ -360,3 +360,31 @@ mobile applications.
 - **Android:** Added `docs/mobile-build.md` (EAS preview APK command, build-time env vars, HTTPS requirement).
 - **Tests:** backend 100 passed; web 22 passed; typecheck/lint/build pass.
 - **AWS changes:** none. Next external action: attach the read-only policy (see `infra/iam/README.md`).
+
+## 2026-12-05 — Region reconciliation, OTP auth hardening, DynamoDB protection
+
+- **Task:** Consolidate the deployment on `ap-southeast-2` (Sydney), protect the
+  existing DynamoDB table, audit OTP auth / Razorpay / S3 readiness, and re-run
+  all checks.
+- **Region audit:** the backend AWS region default, SAM `samconfig.toml`, SAM
+  parameter files, backend/local env examples, Cognito fallback regions in the
+  web/mobile auth clients, inspection IAM policies and the inspection script now
+  use `ap-southeast-2`. S3/Cognito were already there. The DynamoDB table was
+  inspected in Sydney: ACTIVE, on-demand, PK/SK, GSI1/GSI2 (ALL), TTL `ttl`,
+  Streams `NEW_AND_OLD_IMAGES`, PITR and deletion protection disabled.
+- **DynamoDB protection:** removed `AWS::DynamoDB::Table` from the SAM template.
+  The table is passed via `TableName`/`TableArn` parameters and used for Lambda
+  env + IAM. The stack can no longer create, import, replace or delete it.
+- **OTP auth:** audited USER_AUTH/EMAIL_OTP/RespondToAuthChallenge in web and
+  mobile, added refresh-token support (`REFRESH_TOKEN_AUTH`, used before expiry),
+  and new OTP tests (web 12, mobile 11 pure helper tests). Known gaps: logout is
+  local-only (no token revocation), zero Cognito users exist, TPO/RECRUITER group
+  assignment is manual.
+- **Razorpay:** kept disabled by default; added an idempotent duplicate-verify
+  test and documented the exact test credentials needed.
+- **S3:** verified 5 MB limit, PDF/JPG/PNG allowlist, 300 s presign expiry and
+  owner/TPO/assigned-recruiter authorization in code/tests. Bucket CORS still
+  only allows localhost:3000 (not modified).
+- **Verification:** typecheck, lint, 187 tests (contracts 15, backend 109, web
+  34, mobile 29), SAM validate/build and 65/65 local integration checks pass.
+- **AWS changes:** none. No deploy.

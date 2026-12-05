@@ -1,81 +1,88 @@
-# Cognito verification checklist
+# Cognito verification (email OTP)
 
 Existing resources (do not recreate):
 
 | Item | Value |
 |---|---|
 | Region | `ap-southeast-2` (Sydney) |
-| User Pool | `ap-southeast-2_zw9E6Z13B` |
-| Web app client | `4b8civ9f1e403i2ntprfq73r5v` |
-| Mobile app client | `1ojrtiqjd91e4ge4iv6mj8vf8d` |
+| User Pool | `ap-southeast-2_zw9E6Z13B` (`CampusFlow`) |
+| Web app client | `4b8civ9f1e403i2ntprfq73r5v` (`CampusFlow-Web`) |
+| Mobile app client | `1ojrtiqjd91e4ge4iv6mj8vf8d` (`CampusFlow-Mobile`) |
 | Account | `245530645972` |
 
-## What the code actually uses
+## Verified read-only (2026-12-05)
 
-- Web and mobile call Cognito directly with `InitiateAuth` (`AuthFlow:
-  USER_AUTH`, `PREFERRED_CHALLENGE: EMAIL_OTP`) and `RespondToAuthChallenge`
-  (`ChallengeName: EMAIL_OTP`, `EMAIL_OTP_CODE`).
-- There is no hosted-UI/OAuth redirect, so **callback URLs are not required for
-  the current flow**. They matter only if the Hosted UI or social login is added
-  later (recommended values below).
-- The backend verifies access/id tokens: signature via the pool JWKS, issuer
-  `https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B`,
-  `token_use` in {access, id}, `client_id` in {web, mobile}, and `sub`.
-- Role comes only from `cognito:groups` (`STUDENT`, `TPO`, `RECRUITER`);
-  self-signup defaults to STUDENT.
+| Setting | Result |
+|---|---|
+| Pool tier | `ESSENTIALS` |
+| Username attribute | `email` (case-insensitive) |
+| First auth factors | `PASSWORD`, `EMAIL_OTP` |
+| Email verification | Auto-verified |
+| Self-registration | Enabled (`AllowAdminCreateUserOnly: false`) |
+| MFA | Off |
+| Email sender | `COGNITO_DEFAULT` |
+| Deletion protection | Active |
+| Groups | `STUDENT`, `TPO`, `RECRUITER` |
+| Users | **0** |
+| Web/mobile clients | `ALLOW_USER_AUTH`, `ALLOW_REFRESH_TOKEN_AUTH`, `ALLOW_USER_SRP_AUTH`; **no client secret** |
+| Callback URLs | `https://d84l1y8p4kdic.cloudfront.net` (not used by the current OTP flow) |
 
-## What remains to verify
+A third app client `7l5mcb8k94dqdfro9aednvon13` (`CampusFlow`) also exists. The
+backend only allows the web and mobile client ids, so tokens from it are
+rejected. Leave it alone unless a cleanup is approved.
 
-| # | Setting | Why it matters | Expected |
-|---|---|---|---|
-| 1 | Email OTP sign-in enabled (ESSENTIALS / USER_AUTH flow) | Login fails without it | Enabled |
-| 2 | `ALLOW_USER_AUTH` in ExplicitAuthFlows **on both clients** | `InitiateAuth USER_AUTH` is rejected otherwise | Present |
-| 3 | `ALLOW_REFRESH_TOKEN_AUTH` | Refresh after access-token expiry | Present |
-| 4 | No client secret on web and mobile clients | Browser/mobile cannot keep a secret | GenerateSecret = false |
-| 5 | Groups `STUDENT`, `TPO`, `RECRUITER` exist | Role mapping | All three exist |
-| 6 | Test users are in the right group | Role-based dashboards | One user per role |
-| 7 | Email delivery for OTP | Codes must arrive | Sender configured, address can receive |
-| 8 | Callback/logout URLs (only for hosted UI) | Future OAuth | `http://localhost:3000/...` + deployed origin |
-| 9 | Token validity | Refresh testing | Access/id ~60 min, refresh 30 days |
-| 10 | Self-signup | Student onboarding | Allowed (or admin-created users) |
+## How the app authenticates
+
+- Web (`frontend-web/src/lib/auth.ts`) and mobile (`frontend-mobile/src/auth.ts`)
+  call Cognito directly:
+  - `InitiateAuth` with `AuthFlow: USER_AUTH`, `PREFERRED_CHALLENGE: EMAIL_OTP`
+  - `RespondToAuthChallenge` with `ChallengeName: EMAIL_OTP`, `EMAIL_OTP_CODE`
+  - `InitiateAuth` with `AuthFlow: REFRESH_TOKEN_AUTH` when the access token is
+    close to expiry (web/mobile `getValidAccessToken`)
+- If Cognito reports `UserNotFoundException`, the client calls `SignUp` and
+  retries the OTP challenge (self-registration; the backend maps a user without
+  a role group to `STUDENT`).
+- The backend (`backend/src/auth/jwt.ts`) verifies the token against the pool
+  JWKS, pins the issuer, checks `token_use`, allows only the two client ids and
+  reads roles exclusively from `cognito:groups`.
+- There is no hosted UI/OAuth redirect, so callback URLs are not required today.
+- SES is not involved: Cognito delivers the OTP email.
+
+## Known gaps
+
+- **Zero users**: login has never been exercised against this pool.
+- The TPO/RECRUITER groups must be assigned manually in the Cognito console
+  (there is no in-app group-management API).
+- `COGNITO_DEFAULT` email has a daily sending quota and can land in spam.
+- Access/id tokens are not revoked on logout (the client only clears local
+  tokens); they stay valid until expiry (~1 hour).
+
+## Manual checklist - one user per role
+
+Do this in the console (create users / assign groups) and then in the apps:
+
+1. Create or sign up `student@…`, `tpo@…`, `recruiter@…` with real inboxes.
+2. Assign `STUDENT`, `TPO`, `RECRUITER` groups respectively.
+3. Web (`http://localhost:3000/login` or the deployed URL):
+   - request a code, confirm it arrives
+   - enter a **wrong** code → friendly "incorrect" error
+   - enter an **expired** code → friendly "expired" error
+   - enter the correct code → dashboard matches the role
+   - reload the page → session restored
+   - sign out → redirected to `/login`, tokens cleared
+4. Mobile (Expo Go/dev build):
+   - same OTP flow with the mobile client id
+   - force-close/reopen → session restored from SecureStore
+5. Authorization smoke test: a student opening `/dashboard/tpo` is redirected;
+   `/v1/me` without a token returns 401.
+
+Do not create a second User Pool or duplicate app clients.
 
 ## Console navigation (ap-southeast-2)
 
-1. Cognito → **User pools** → `ap-southeast-2_zw9E6Z13B`.
-2. **Sign-in experience** tab: confirm passwordless / email OTP is enabled
-   (USER_AUTH with EMAIL_OTP). If the pool uses a different flow, enable email
-   OTP here.
-3. **App clients** (left menu or Authentication → App clients):
-   - open the web client `4b8civ9f1e403i2ntprfq73r5v` → check auth flows
-     (ALLOW_USER_AUTH, ALLOW_REFRESH_TOKEN_AUTH), no secret, token expiries;
-   - repeat for mobile `1ojrtiqjd91e4ge4iv6mj8vf8d`.
-4. **Groups** tab: confirm `STUDENT`, `TPO`, `RECRUITER`.
-5. **Users** tab: confirm your test users exist and "Add user to group" has
-   been used for each role.
-6. **Authentication → Message delivery** (or Messaging): confirm the email
-   sender and OTP message can reach your inbox.
-
-## CLI alternative (after attaching the read-only IAM policy)
-
-```bash
-AWS_PROFILE=campusflow ./scripts/aws-inspect.sh
-```
-
-This prints the pool attributes, both clients' auth flows and the groups.
-
-## Sign-in / refresh / logout / unauthorized testing
-
-Once the pool is verified:
-
-1. `pnpm dev:backend` and `pnpm dev:web` (backend must run in Cognito mode with
-   the pool env vars for real tokens; the local dev token mode is only for
-   in-memory testing).
-2. Open http://localhost:3000/login, request a code, verify it.
-3. Student → drives; TPO → drives/analytics; Recruiter → assigned drives.
-4. Refresh the page (session restore), then Sign out (tokens cleared, redirect to
-   /login).
-5. Unauthorized: visit `/dashboard/tpo` while signed in as a student (redirected),
-   and call the API without a token (401) or with another role (403 - covered by
-   automated tests).
-
-Do not create a second User Pool or duplicate app clients.
+1. Cognito → User pools → `ap-southeast-2_zw9E6Z13B`.
+2. **Sign-in experience**: email OTP + password.
+3. **App clients**: web/mobile clients (no secrets).
+4. **Groups**: `STUDENT`, `TPO`, `RECRUITER`.
+5. **Users**: create test users and add them to groups.
+6. **Messaging**: sender/quota for OTP email.

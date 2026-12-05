@@ -35,12 +35,12 @@ for C in 4b8civ9f1e403i2ntprfq73r5v 1ojrtiqjd91e4ge4iv6mj8vf8d; do
 done
 run "list-groups" aws cognito-idp list-groups --user-pool-id "$POOL" --region ap-southeast-2 --query 'Groups[].{Name:GroupName,Precedence:Precedence}'
 
-section "DynamoDB table ($TABLE, ap-south-1)"
-run "describe-table" aws dynamodb describe-table --table-name "$TABLE" --region ap-south-1 \
+section "DynamoDB table ($TABLE, ap-southeast-2)"
+run "describe-table" aws dynamodb describe-table --table-name "$TABLE" --region ap-southeast-2 \
   --query 'Table.{Status:TableStatus,Billing:BillingModeSummary.BillingMode,Keys:KeySchema,GSIs:GlobalSecondaryIndexes[].{Name:IndexName,Status:IndexStatus,Keys:KeySchema},Stream:StreamSpecification,DeletionProtection:DeletionProtectionEnabled,SSE:S.SSEDescription,ItemCount:ItemCount}'
-run "describe-ttl" aws dynamodb describe-time-to-live --table-name "$TABLE" --region ap-south-1 \
+run "describe-ttl" aws dynamodb describe-time-to-live --table-name "$TABLE" --region ap-southeast-2 \
   --query 'TimeToLiveDescription'
-run "describe-backups" aws dynamodb describe-continuous-backups --table-name "$TABLE" --region ap-south-1 \
+run "describe-backups" aws dynamodb describe-continuous-backups --table-name "$TABLE" --region ap-southeast-2 \
   --query 'ContinuousBackupsDescription.ContinuousBackupsStatus'
 
 section "S3 bucket ($BUCKET, ap-southeast-2)"

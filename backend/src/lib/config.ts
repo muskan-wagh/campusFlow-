@@ -38,7 +38,7 @@ function inferRegionFromPoolId(poolId: string | undefined): string | undefined {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const region = env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? "ap-south-1";
+  const region = env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? "ap-southeast-2";
   const cognitoUserPoolId = env.COGNITO_USER_POOL_ID || undefined;
   const cognitoRegion =
     env.COGNITO_REGION || inferRegionFromPoolId(cognitoUserPoolId) || region;
@@ -72,7 +72,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     razorpayKeyId,
     razorpayKeySecret,
     razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET || undefined,
-    paymentsEnabled: env.PAYMENTS_ENABLED !== "false" && Boolean(razorpayKeyId && razorpayKeySecret),
+    // Explicit opt-in: keys alone must never enable payments. The webhook secret
+    // stays optional so local checkout/mock tests work before the webhook is set up.
+    paymentsEnabled: env.PAYMENTS_ENABLED === "true" && Boolean(razorpayKeyId && razorpayKeySecret),
     websocketEndpoint: env.WEBSOCKET_ENDPOINT || undefined,
   };
 }

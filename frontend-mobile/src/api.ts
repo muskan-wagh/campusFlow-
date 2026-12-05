@@ -1,4 +1,4 @@
-import { getAccessToken, signOut } from "./auth";
+import { getValidAccessToken, signOut } from "./auth";
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:4000/v1";
 
@@ -343,7 +343,7 @@ export function isNetworkError(error: unknown): boolean {
 }
 
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await getAccessToken();
+  const token = await getValidAccessToken();
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");

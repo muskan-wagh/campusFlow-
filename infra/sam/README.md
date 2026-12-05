@@ -1,62 +1,64 @@
 # AWS SAM (infra/sam)
 
-This folder contains CampusFlow AWS SAM infrastructure baseline.
+CampusFlow AWS SAM infrastructure for the Sydney (`ap-southeast-2`) deployment.
 
 ## Current status
 
-- **Task 1.4 baseline prepared (local template/config/docs).**
-- **No AWS deploy/import performed.** `sam validate`/`sam build` should be run locally; `sam deploy` and CloudFormation import require explicit approval.
-- A **development DynamoDB table was created manually in AWS Console** and its manual configuration is complete. It must be preserved.
+- Template/config prepared and validated locally.
+- **No AWS deploy performed.** `sam deploy` requires explicit approval.
+- The existing DynamoDB table, Cognito pool and S3 bucket are referenced, never
+  managed by this stack.
 
 ## Files
 
-- `template.yaml` - SAM template (HTTP API, Lambda handlers, DynamoDB table resource definition for import, existing manual S3 documents bucket reference, alarms/logs)
+- `template.yaml` - SAM template (HTTP API, WebSocket API, Lambda handlers,
+  existing-resource references, alarms/logs)
 - `samconfig.toml` - SAM CLI config (no secrets)
 - `params/dev.json`, `params/demo.json` - stage parameter files (no secrets)
 
-## Existing manual dev DynamoDB table (do not recreate)
+## Existing manual DynamoDB table (do not recreate)
 
 | Setting | Value |
 |---|---|
 | Table name | `CampusFlow-dev` |
-| Region | `ap-south-1` |
+| Region | `ap-southeast-2` (Sydney) |
 | Partition key | `PK` (String) |
 | Sort key | `SK` (String) |
 | Billing mode | On-demand |
 | TTL | Enabled (attribute: `ttl`) |
-| GSI1 | `GSI1PK` (String), `GSI1SK` (String), projection `ALL` — **ACTIVE** |
-| GSI2 | `GSI2PK` (String), `GSI2SK` (String), projection `ALL` — **ACTIVE** |
-| DynamoDB Streams | Enabled (`NEW_AND_OLD_IMAGES`) |
+| GSI1 | `GSI1PK`/`GSI1SK`, projection `ALL` - ACTIVE |
+| GSI2 | `GSI2PK`/`GSI2SK`, projection `ALL` - ACTIVE |
+| Streams | Enabled (`NEW_AND_OLD_IMAGES`) |
+| PITR / deletion protection | Disabled (enabling is a separate approved change) |
 
-**Do not create another DynamoDB table. Do not modify or replace this table/index configuration.**
-
-## Manual configuration checklist
-
-- [x] Table created (`CampusFlow-dev`, `ap-south-1`, `PK`/`SK`)
-- [x] On-demand billing mode
-- [x] TTL enabled (`ttl`)
-- [x] GSI1 created and ACTIVE (`GSI1PK`, `GSI1SK`, `ALL`)
-- [x] GSI2 created and ACTIVE (`GSI2PK`, `GSI2SK`, `ALL`)
-- [x] DynamoDB Streams enabled (`NEW_AND_OLD_IMAGES`)
-- [ ] **Pending (explicit approval required):** CloudFormation/SAM resource import (bring existing table under IaC, no accidental replacement)
-- [ ] **Pending (explicit approval required):** `sam deploy` of baseline stack after import plan is reviewed
-
-## IaC / import note (preserve company requirement)
-
-The company requires Infrastructure as Code (AWS SAM). The manually created table must be brought under IaC by **CloudFormation resource import** during/after Task 1.4 (after approval):
-
-1. Confirm template table properties match the real table exactly (`TableName`, keys, GSIs, TTL, streams, billing mode).
-2. Keep `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain`.
-3. Import the existing `CampusFlow-dev` table into the stack (do not create a new table).
-4. Run drift detection; make future changes through SAM only.
-
-**Safety:** do not use local `sam sync` to manage this resource before the import plan is reviewed. Changing key schema/table name causes replacement.
+The table is supplied to the template through the `TableName` and `TableArn`
+parameters. **There is no `AWS::DynamoDB::Table` resource in the template**, so a
+deploy cannot create, replace, import or delete it. If the company's IaC
+requirement later demands table ownership, a separate CloudFormation import
+project can be done with explicit approval and Retain policies - never as part
+of a normal deploy.
 
 ## Existing manual Cognito resources (do not create duplicates)
 
-Manual Cognito resources exist (created in AWS Console). **Do not create duplicate Cognito User Pools or app clients. Do not deploy/import/delete/modify Cognito AWS resources without explicit approval.**
+- Region: `ap-southeast-2` - same as the stack.
+- User Pool `ap-southeast-2_zw9E6Z13B`, web client `4b8civ9f1e403i2ntprfq73r5v`,
+  mobile client `1ojrtiqjd91e4ge4iv6mj8vf8d`, groups `STUDENT`/`TPO`/`RECRUITER`.
+- The template references them through parameters and declares **no**
+  `AWS::Cognito::*` resources, so a deploy cannot create a duplicate pool.
+- See `docs/cognito-verification.md` for verified settings and remaining checks.
 
-- Cognito region: `ap-southeast-2` (separate from DynamoDB region `ap-south-1`).
-- Existing resources: 1 User Pool + 1 Web app client + 1 Mobile app client (IDs configured in local env files; not committed).
-- The SAM template does **not** manage Cognito. The pool, both app clients and the groups are referenced through parameters (`CognitoRegion`, `CognitoUserPoolId`, `CognitoUserPoolClientId`, `CognitoMobileClientId`, `CognitoJwtIssuer`), because a Sydney pool cannot be imported into an `ap-south-1` stack.
-- See `docs/cognito-verification.md` for what remains to verify in the Console.
+## Existing documents S3 bucket (do not recreate)
+
+`campusflow-dev-documents-muskan` (`ap-southeast-2`) is referenced by name.
+The template does not declare an S3 bucket. Bucket settings and CORS are
+managed manually (CORS must be updated with the Vercel origin after approval).
+
+## Manual configuration checklist
+
+- [x] DynamoDB table verified in Sydney (keys, GSIs, TTL, streams, on-demand)
+- [x] Cognito pool/clients/groups verified read-only
+- [x] S3 privacy, encryption and Block Public Access verified read-only
+- [ ] Deployment IAM policy attached (separate from read-only inspection)
+- [ ] Vercel origin added to API Gateway CORS parameters and S3 bucket CORS
+- [ ] `sam deploy --no-execute-changeset` reviewed
+- [ ] Explicit approval, then deploy
