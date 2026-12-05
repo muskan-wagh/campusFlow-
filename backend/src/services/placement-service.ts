@@ -291,7 +291,7 @@ export class PlacementService {
     this.requireRole(actor, UserRole.TPO);
     const body = asObject(input);
     const name = requireString(body.name, "name", 2, 120);
-    const normalizedName = name.toLowerCase().replace(/\s+/g, " ");
+    const normalizedName = name.trim().toLowerCase().replace(/\s+/g, " ");
     const existing = await this.deps.store.queryGsi1<CompanyItem>("COMPANY", "COMPANY#", { limit: 1000 });
     if (existing.items.some((c) => c.normalizedName === normalizedName)) {
       throw conflict("A company with this name already exists");
@@ -350,7 +350,7 @@ export class PlacementService {
     const updated: CompanyItem = {
       ...existing,
       name,
-      normalizedName: name.toLowerCase().replace(/\s+/g, " "),
+      normalizedName: name.trim().toLowerCase().replace(/\s+/g, " "),
       website: body.website === undefined ? existing.website : optionalUrl(body.website, "website"),
       industry: body.industry === undefined ? existing.industry : optionalString(body.industry, "industry", 100),
       location: body.location === undefined ? existing.location : optionalString(body.location, "location", 160),
@@ -1437,7 +1437,12 @@ export class PlacementService {
   private async getApplicationItem(applicationId: string): Promise<ApplicationItem> {
     const lookup = await this.deps.store.get<ApplicationItem>(applicationLookupKey(applicationId).PK, "LOOKUP");
     if (!lookup) throw new AppError(404, "NOT_FOUND", "Application not found");
-    return lookup;
+    // The lookup record only indexes applicationId -> drive. Always return the
+    // canonical application item so status changes update the real record (and
+    // its GSI keys) instead of the lookup copy.
+    const key = applicationKey(lookup.driveId, applicationId);
+    const main = await this.deps.store.get<ApplicationItem>(key.PK, key.SK);
+    return main ?? lookup;
   }
 
   private async persistApplication(app: ApplicationItem): Promise<void> {
