@@ -349,6 +349,14 @@ Resources:
         App: !Ref AppName
         Stage: !Ref Stage
 
+  StudentProfileFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppName}-${Stage}-student-profile"
+      RetentionInDays: 14
+
   ResumeFilesFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -395,10 +403,10 @@ Resources:
                 - !Ref TableArn
                 - !Sub "${TableArn}/index/*"
             - Effect: Allow
+              # HeadObject is authorized by s3:GetObject; there is no s3:HeadObject action.
               Action:
                 - s3:PutObject
                 - s3:GetObject
-                - s3:HeadObject
               Resource:
                 - !Sub "arn:aws:s3:::${DocumentsBucketName}/resumes/*"
       Tags:
@@ -460,6 +468,7 @@ Resources:
           CORS_ALLOWED_ORIGINS: !Join [",", !Ref CorsAllowedOrigins]
           EMAIL_ENABLED: !Ref EmailEnabled
           SES_FROM_EMAIL: !Ref SesFromEmail
+          SES_REGION: !Ref SesRegion
           PAYMENTS_ENABLED: !Ref PaymentsEnabled
           RAZORPAY_KEY_ID: !Ref RazorpayKeyId
           RAZORPAY_KEY_SECRET: !Ref RazorpayKeySecret
@@ -486,18 +495,17 @@ Resources:
                 - !Ref TableArn
                 - !Sub "${TableArn}/index/*"
             - Effect: Allow
+              # HeadObject is authorized by s3:GetObject; there is no s3:HeadObject action.
               Action:
                 - s3:PutObject
                 - s3:GetObject
-                - s3:HeadObject
               Resource:
                 - !Sub "arn:aws:s3:::${DocumentsBucketName}/resumes/*"
                 - !Sub "arn:aws:s3:::${DocumentsBucketName}/offers/*"
-            - Effect: Allow
-              Action:
-                - ses:SendEmail
-                - ses:SendEmailMessage
-              Resource: "*"
+            # SES is intentionally NOT granted here while EMAIL_ENABLED=false.
+            # When SES is approved, attach the scoped policy in
+            # infra/iam/ses-notifications-policy.json (ses:SendEmail on the
+            # verified identity ARN only). See docs/ses-email-setup.md.
             - Effect: Allow
               Action:
                 - execute-api:ManageConnections
@@ -579,6 +587,14 @@ Resources:
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
+
+  WsConnectFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppName}-${Stage}-ws-connect"
+      RetentionInDays: 14
 
   WsConnectIntegration:
     Type: AWS::ApiGatewayV2::Integration

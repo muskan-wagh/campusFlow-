@@ -215,60 +215,84 @@ export class PaymentService {
       throw badRequest("Webhook body must be valid JSON");
     }
     const dedupeKey = eventId || `${event.event ?? "unknown"}:${String(event.payload?.payment?.entity?.id ?? event.payload?.refund?.entity?.id ?? "")}`;
-    const dedupe = await this.deps.store.get<{ eventId: string }>(`WEBHOOK#${dedupeKey}`, "PROCESSED");
-    if (dedupe) return { processed: false };
+    const dedupePk = `WEBHOOK#${dedupeKey}`;
+    const ttl = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
 
-    const paymentEntity = event.payload?.payment?.entity;
-    const refundEntity = event.payload?.refund?.entity;
-    if (event.event === "payment.captured" && paymentEntity) {
-      const orderId = String(paymentEntity.order_id ?? "");
-      const lookup = await this.deps.store.get<OrderLookupItem>(`RZP_ORDER#${orderId}`, "PAYMENT");
-      if (lookup) {
-        const payment = await this.findPaymentById(lookup.paymentId);
-        const webhookAmount = Number(paymentEntity.amount);
-        const amountMatches = !Number.isFinite(webhookAmount) || webhookAmount === payment?.amountMinor;
-        if (payment && amountMatches && !FINAL_STATUSES.has(payment.status)) {
-          await this.updatePaymentStatus(payment, "CAPTURED", {
-            razorpayPaymentId: String(paymentEntity.id ?? ""),
-            razorpaySignatureVerified: false,
-          });
-        }
-      }
-    } else if (event.event === "payment.failed" && paymentEntity) {
-      const orderId = String(paymentEntity.order_id ?? "");
-      const lookup = await this.deps.store.get<OrderLookupItem>(`RZP_ORDER#${orderId}`, "PAYMENT");
-      if (lookup) {
-        const payment = await this.findPaymentById(lookup.paymentId);
-        if (payment && !FINAL_STATUSES.has(payment.status)) {
-          await this.updatePaymentStatus(payment, "FAILED", {
-            razorpayPaymentId: String(paymentEntity.id ?? ""),
-            failureReason: String(paymentEntity.error_description ?? "Provider reported failure"),
-          });
-        }
-      }
-    } else if (event.event === "refund.processed" && refundEntity) {
-      const providerPaymentId = String(refundEntity.payment_id ?? "");
-      const payment = await this.findPaymentByProviderId(providerPaymentId);
-      if (payment) {
-        const refunds = await this.listRefundsForPayment(payment.paymentId);
-        const refund = refunds.find((r) => r.razorpayRefundId === String(refundEntity.id ?? ""));
-        if (refund && refund.status !== "PROCESSED") {
-          await this.deps.store.put({ ...refund, status: "PROCESSED", updatedAt: nowIso() } as unknown as { PK: string; SK: string });
-        }
-        const fullRefund = refunds.reduce((sum, r) => sum + r.amountMinor, 0) >= payment.amountMinor;
-        await this.updatePaymentStatus(payment, fullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED", {});
-      }
+    // Claim the event atomically before doing any work. A concurrent duplicate
+    // loses the conditional write and is acknowledged without reprocessing.
+    try {
+      await this.deps.store.put({
+        PK: dedupePk,
+        SK: "PROCESSED",
+        eventId: dedupeKey,
+        eventType: event.event ?? "unknown",
+        status: "IN_PROGRESS",
+        claimedAt: nowIso(),
+        ttl,
+      }, { ifNotExists: true });
+    } catch (err) {
+      if (err instanceof AppError && err.code === "CONFLICT") return { processed: false };
+      throw err;
     }
 
-    await this.deps.store.put({
-      PK: `WEBHOOK#${dedupeKey}`,
-      SK: "PROCESSED",
-      eventId: dedupeKey,
-      eventType: event.event ?? "unknown",
-      processedAt: nowIso(),
-      ttl: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
-    });
-    return { processed: true };
+    try {
+      const paymentEntity = event.payload?.payment?.entity;
+      const refundEntity = event.payload?.refund?.entity;
+      if (event.event === "payment.captured" && paymentEntity) {
+        const orderId = String(paymentEntity.order_id ?? "");
+        const lookup = await this.deps.store.get<OrderLookupItem>(`RZP_ORDER#${orderId}`, "PAYMENT");
+        if (lookup) {
+          const payment = await this.findPaymentById(lookup.paymentId);
+          const webhookAmount = Number(paymentEntity.amount);
+          const amountMatches = !Number.isFinite(webhookAmount) || webhookAmount === payment?.amountMinor;
+          if (payment && amountMatches && !FINAL_STATUSES.has(payment.status)) {
+            await this.updatePaymentStatus(payment, "CAPTURED", {
+              razorpayPaymentId: String(paymentEntity.id ?? ""),
+              razorpaySignatureVerified: false,
+            });
+          }
+        }
+      } else if (event.event === "payment.failed" && paymentEntity) {
+        const orderId = String(paymentEntity.order_id ?? "");
+        const lookup = await this.deps.store.get<OrderLookupItem>(`RZP_ORDER#${orderId}`, "PAYMENT");
+        if (lookup) {
+          const payment = await this.findPaymentById(lookup.paymentId);
+          if (payment && !FINAL_STATUSES.has(payment.status)) {
+            await this.updatePaymentStatus(payment, "FAILED", {
+              razorpayPaymentId: String(paymentEntity.id ?? ""),
+              failureReason: String(paymentEntity.error_description ?? "Provider reported failure"),
+            });
+          }
+        }
+      } else if (event.event === "refund.processed" && refundEntity) {
+        const providerPaymentId = String(refundEntity.payment_id ?? "");
+        const payment = await this.findPaymentByProviderId(providerPaymentId);
+        if (payment) {
+          const refunds = await this.listRefundsForPayment(payment.paymentId);
+          const refund = refunds.find((r) => r.razorpayRefundId === String(refundEntity.id ?? ""));
+          if (refund && refund.status !== "PROCESSED") {
+            await this.deps.store.put({ ...refund, status: "PROCESSED", updatedAt: nowIso() } as unknown as { PK: string; SK: string });
+          }
+          const fullRefund = refunds.reduce((sum, r) => sum + r.amountMinor, 0) >= payment.amountMinor;
+          await this.updatePaymentStatus(payment, fullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED", {});
+        }
+      }
+
+      await this.deps.store.put({
+        PK: dedupePk,
+        SK: "PROCESSED",
+        eventId: dedupeKey,
+        eventType: event.event ?? "unknown",
+        status: "PROCESSED",
+        processedAt: nowIso(),
+        ttl,
+      });
+      return { processed: true };
+    } catch (err) {
+      // Release the claim so Razorpay's retry can reprocess the event.
+      await this.deps.store.delete(dedupePk, "PROCESSED").catch(() => undefined);
+      throw err;
+    }
   }
 
   async refund(actor: RequestUser, input: CreateRefundRequest, requestId: string): Promise<RefundView> {

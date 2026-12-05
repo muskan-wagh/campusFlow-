@@ -48,9 +48,16 @@ Created by the first deploy:
 - 6 Lambda functions: `health`, `me`, `student-profile`, `resume-files`,
   `core-api`, `ws-connect` (Node.js 24, arm64)
 - 6 Lambda execution roles (least-privilege inline policies)
-- 4 explicit CloudWatch log groups (14-day retention; 2 functions use implicit groups)
+- 6 explicit CloudWatch log groups (14-day retention)
 - 6 CloudWatch alarms (Lambda errors/throttles, HTTP API 5xx)
 - SAM artifact S3 bucket (`resolve_s3 = true`)
+
+The built template declares 28 resources (6 `AWS::Serverless::Function`, 1
+`AWS::Serverless::HttpApi`, the WebSocket API/stage/deployment, 2 integrations,
+2 routes, 2 Lambda permissions, 6 log groups, 6 alarms). The SAM transform then
+expands each function into a Lambda function plus execution role and each HTTP
+route into route/integration/permission resources; the reviewed change set is
+the authoritative final list.
 
 Referenced only (never created/imported by the stack):
 - DynamoDB `CampusFlow-dev` via `TableName` / `TableArn` parameters
@@ -129,8 +136,8 @@ Expected response shape:
 | `CognitoJwtIssuer` | `https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B` |
 | `CorsAllowedOrigins` | localhost today; **must include the Vercel origin** |
 | `AppBaseUrl` | localhost today; **must be the Vercel origin** |
-| `EmailEnabled` / `SesFromEmail` / `SesRegion` | `false` / empty / `ap-southeast-2` |
-| `PaymentsEnabled` | `false` |
+| `EmailEnabled` / `SesFromEmail` / `SesRegion` | `false` / empty / `ap-southeast-2` (SES stays off; no SES IAM grant is attached) |
+| `PaymentsEnabled` | `false` (Razorpay test mode only) |
 
 Lambda receives `AWS_REGION=ap-southeast-2` from the runtime (reserved
 variable), and `TABLE_NAME` from the parameter. `DOCUMENTS_BUCKET_REGION` is set
@@ -150,6 +157,50 @@ or negligible usage; worst case is roughly $0–1/month (6 CloudWatch alarms at
 $0.10 each if the free tier is exhausted, plus a few cents of S3). No NAT,
 EC2, RDS, ALB or paid monitoring. Vercel Hobby and EAS free plans are $0 subject
 to their limits. SES and Razorpay live mode stay disabled.
+
+## Approval packet (2026-12-05)
+
+Nothing below has been executed against AWS.
+
+1. **Resources to be created** - the 28 declared resources plus their SAM
+   expansions (see inventory above): CloudFormation stack `campusflow-dev`,
+   HTTP API + `dev` stage, WebSocket API + `dev` stage, 6 Lambda functions,
+   6 execution roles, 6 log groups, 6 alarms, Lambda permissions, and the SAM
+   artifact bucket. No DynamoDB table, Cognito pool/client, documents S3
+   bucket or SES identity is declared in the stack template.
+2. **Existing resources to be modified** - none. `CampusFlow-dev`,
+   `ap-southeast-2_zw9E6Z13B`, both Cognito clients and
+   `campusflow-dev-documents-muskan` are referenced only through parameters.
+3. **Resources that may be replaced or deleted** - none on a first deploy. If a
+   change set ever shows `Replace`/`Delete` for any of those existing
+   resources, stop immediately.
+4. **IAM permissions** - deploy principal: CloudFormation stack/change-set
+   actions, `iam:CreateRole`/`PutRolePolicy`/`PassRole` (CAPABILITY_IAM),
+   Lambda/API Gateway/Logs/CloudWatch create actions, and S3 access to the SAM
+   artifact bucket. Runtime roles are the least-privilege inline policies in
+   the template (DynamoDB on `CampusFlow-dev` + `index/*`, S3 on
+   `resumes/*`/`offers/*`, `execute-api:ManageConnections`; no SES grant).
+5. **Estimated monthly cost** - about **$0-1/month** at demo volume: free
+   tiers cover Lambda/API Gateway/DynamoDB/S3 at this scale; 6 CloudWatch
+   alarms cost at most $0.60 if the alarm free tier is exhausted; the SAM
+   artifact bucket is pennies. No NAT, EC2, RDS, ALB or SES production.
+6. **Region and stack** - `ap-southeast-2` (Sydney), stack `campusflow-dev`,
+   stage `dev`.
+7. **Remaining blockers**
+   - No AWS credentials in this environment, so the change set has not been
+     generated. Command (after approval): `sam deploy --config-file
+     infra/sam/samconfig.toml --config-env dev --no-execute-changeset`.
+   - The deploying principal's permissions have not been verified.
+   - Confirm stack `campusflow-dev` does not already exist before deploying.
+   - Vercel production origin is unknown: `CorsAllowedOrigins` and
+     `AppBaseUrl` still point at localhost.
+   - The documents S3 bucket CORS currently allows only `http://localhost:3000`;
+     browser presigned uploads need the Vercel origin (separate approved change).
+   - Razorpay test keys/webhook secret and SES identity are not configured
+     (both features stay disabled).
+   - `CampusFlow-dev` has PITR and deletion protection disabled; enabling them is
+     a separate approved change recommended before go-live.
+   - Cognito has no test users yet.
 
 ## Manual checklist
 

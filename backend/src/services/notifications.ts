@@ -223,10 +223,20 @@ export class LogEmailService implements EmailService {
   }
 }
 
+/** Minimal SES sender surface so tests can capture commands without AWS calls. */
+export interface SesEmailSender {
+  send(command: SendEmailCommand): Promise<unknown>;
+}
+
 export class SesEmailService implements EmailService {
-  private client: SESv2Client | null = null;
-  constructor(private readonly region: string, private readonly from: string) {
+  private client: SesEmailSender | null;
+  constructor(
+    private readonly region: string,
+    private readonly from: string,
+    sender?: SesEmailSender,
+  ) {
     if (!from) throw new Error("SES_FROM_EMAIL is required when SES email is enabled");
+    this.client = sender ?? null;
   }
   async send(message: EmailMessage): Promise<void> {
     this.client ??= new SESv2Client({ region: this.region });

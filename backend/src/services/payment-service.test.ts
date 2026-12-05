@@ -122,6 +122,50 @@ describe("PaymentService", () => {
     await expect(core.services.payments.webhook(body, "bad", "evt_2")).rejects.toMatchObject({ code: "INVALID_WEBHOOK_SIGNATURE" });
   });
 
+  it("processes concurrent duplicate deliveries exactly once via a conditional claim", async () => {
+    const actor = await studentActor();
+    const order = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    const body = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_concurrent", order_id: order.razorpayOrderId, amount: order.amountMinor } } },
+    });
+
+    const results = await Promise.all([
+      core.services.payments.webhook(body, "whsec_test", "evt_concurrent"),
+      core.services.payments.webhook(body, "whsec_test", "evt_concurrent"),
+    ]);
+
+    expect(results.filter((r) => r.processed)).toHaveLength(1);
+    expect(results.filter((r) => !r.processed)).toHaveLength(1);
+    expect((await core.services.payments.getPayment(actor, order.paymentId)).status).toBe("CAPTURED");
+  });
+
+  it("deduplicates retries without an event id and acknowledges unknown events", async () => {
+    const actor = await studentActor();
+    const order = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    const body = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_no_event_id", order_id: order.razorpayOrderId, amount: order.amountMinor } } },
+    });
+    expect((await core.services.payments.webhook(body, "whsec_test", undefined)).processed).toBe(true);
+    expect((await core.services.payments.webhook(body, "whsec_test", undefined)).processed).toBe(false);
+
+    const second = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");
+    const unknown = JSON.stringify({
+      event: "payment.authorized",
+      payload: { payment: { entity: { id: "pay_auth", order_id: second.razorpayOrderId } } },
+    });
+    expect((await core.services.payments.webhook(unknown, "whsec_test", "evt_unknown")).processed).toBe(true);
+    expect((await core.services.payments.getPayment(actor, second.paymentId)).status).toBe("PENDING");
+  });
+
+  it("rejects malformed JSON only after the signature check passes", async () => {
+    await expect(core.services.payments.webhook("{not json", "whsec_test", "evt_badjson"))
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(core.services.payments.webhook("{not json", "bad", "evt_badjson"))
+      .rejects.toMatchObject({ code: "INVALID_WEBHOOK_SIGNATURE" });
+  });
+
   it("rejects webhooks cleanly when the webhook secret is not configured", async () => {
     const actor = await studentActor();
     const order = await core.services.payments.createOrder(actor, { purpose: "WORKSHOP_FEE" }, "r");

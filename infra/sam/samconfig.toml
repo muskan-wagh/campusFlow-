@@ -1,6 +1,7 @@
 # CampusFlow SAM CLI config (no secrets).
 # Do NOT run deploy/import without explicit approval. The DynamoDB table CampusFlow-dev
-# already exists and must be imported into the stack (Retain/no-replace) before any deploy.
+# already exists and is referenced through TableName/TableArn parameters only - it is
+# never imported, created, replaced or managed by this stack.
 
 version = 0.1
 
@@ -21,7 +22,7 @@ s3_prefix = "campusflow-dev"
 region = "ap-southeast-2"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
-parameter_overrides = "AppName=\"CampusFlow\" Stage=\"dev\" CorsAllowedOrigins=\"http://localhost:3000,http://localhost:3010\" TableName=\"CampusFlow-dev\" TableArn=\"arn:aws:dynamodb:ap-southeast-2:245530645972:table/CampusFlow-dev\" DocumentsBucketName=\"campusflow-dev-documents-muskan\" DocumentsBucketRegion=\"ap-southeast-2\" CognitoRegion=\"ap-southeast-2\" CognitoUserPoolId=\"ap-southeast-2_zw9E6Z13B\" CognitoUserPoolClientId=\"4b8civ9f1e403i2ntprfq73r5v\" CognitoMobileClientId=\"1ojrtiqjd91e4ge4iv6mj8vf8d\" CognitoJwtIssuer=\"https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B\""
+parameter_overrides = "AppName=\"CampusFlow\" Stage=\"dev\" CorsAllowedOrigins=\"http://localhost:3000,http://localhost:3010\" AppBaseUrl=\"http://localhost:3000\" TableName=\"CampusFlow-dev\" TableArn=\"arn:aws:dynamodb:ap-southeast-2:245530645972:table/CampusFlow-dev\" DocumentsBucketName=\"campusflow-dev-documents-muskan\" DocumentsBucketRegion=\"ap-southeast-2\" CognitoRegion=\"ap-southeast-2\" CognitoUserPoolId=\"ap-southeast-2_zw9E6Z13B\" CognitoUserPoolClientId=\"4b8civ9f1e403i2ntprfq73r5v\" CognitoMobileClientId=\"1ojrtiqjd91e4ge4iv6mj8vf8d\" CognitoJwtIssuer=\"https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B\" EmailEnabled=\"false\" SesFromEmail=\"\" SesRegion=\"ap-southeast-2\" PaymentsEnabled=\"false\""
 image_repositories = []
 
 [demo.deploy.parameters]

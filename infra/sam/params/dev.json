@@ -11,6 +11,11 @@
     "DocumentsBucketName": "campusflow-dev-documents-muskan",
     "DocumentsBucketRegion": "ap-southeast-2",
     "CognitoRegion": "ap-southeast-2",
-    "CognitoMobileClientId": "1ojrtiqjd91e4ge4iv6mj8vf8d"
+    "CognitoMobileClientId": "1ojrtiqjd91e4ge4iv6mj8vf8d",
+    "AppBaseUrl": "http://localhost:3000",
+    "EmailEnabled": "false",
+    "SesFromEmail": "",
+    "SesRegion": "ap-southeast-2",
+    "PaymentsEnabled": "false"
   }
 }

@@ -181,6 +181,8 @@ live payments. Put `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` in `backend/.env`
   - `<HttpApiId>` is the `HttpApiId` stack output (or API Gateway → APIs).
   - With a custom domain, use `https://<custom-domain>/v1/payments/webhook`; the
     path `/v1/payments/webhook` is the route the backend serves.
+  - Local dev is `http://localhost:4000/v1/payments/webhook`; Razorpay cannot
+    reach localhost, so use a tunnel or send a signed request manually.
 - **Events to subscribe:** `payment.captured`, `payment.failed`,
   `refund.processed`. These are the events the backend acts on; others are
   acknowledged and ignored.

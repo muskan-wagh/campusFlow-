@@ -26,7 +26,7 @@ run() { # label, command...
 
 section "Cognito User Pool ($POOL, ap-southeast-2)"
 run "describe-user-pool" aws cognito-idp describe-user-pool --user-pool-id "$POOL" --region ap-southeast-2 \
-  --query 'UserPool.{Name:Name,Status:Status,UsernameAttributes:UsernameAttributes,MfaConfiguration:MfaConfiguration,AutoVerifiedAttributes:AutoVerifiedAttributes,EmailConfiguration:EmailConfiguration,EstimatedNumberOfUsers:EstimatedNumberOfUsers}'
+  --query 'UserPool.{Name:Name,Status:Status,UsernameAttributes:UsernameAttributes,MfaConfiguration:MfaConfiguration,AutoVerifiedAttributes:AutoVerifiedAttributes,SignInPolicy:SignInPolicy,EmailConfiguration:EmailConfiguration,EstimatedNumberOfUsers:EstimatedNumberOfUsers}'
 run "list-user-pool-clients" aws cognito-idp list-user-pool-clients --user-pool-id "$POOL" --region ap-southeast-2 \
   --query 'UserPoolClients[].{ClientId:ClientId,ClientName:ClientName}'
 for C in 4b8civ9f1e403i2ntprfq73r5v 1ojrtiqjd91e4ge4iv6mj8vf8d; do
@@ -46,7 +46,13 @@ run "describe-backups" aws dynamodb describe-continuous-backups --table-name "$T
 section "S3 bucket ($BUCKET, ap-southeast-2)"
 run "head-bucket" aws s3api head-bucket --bucket "$BUCKET" --region ap-southeast-2
 run "public-access-block" aws s3api get-public-access-block --bucket "$BUCKET" --region ap-southeast-2 --query 'PublicAccessBlockConfiguration'
-run "bucket-policy-status" aws s3api get-bucket-policy-status --bucket "$BUCKET" --region ap-southeast-2 --query 'PolicyStatus'
+if out=$(aws s3api get-bucket-policy-status --bucket "$BUCKET" --region ap-southeast-2 --query 'PolicyStatus' 2>&1); then
+  printf '  OK   bucket-policy-status\n       %s\n' "$out"
+elif printf '%s' "$out" | grep -q NoSuchBucketPolicy; then
+  printf '  OK   bucket-policy-status\n       no bucket policy (private by default)\n'
+else
+  FAIL=$((FAIL+1)); printf '  DENY bucket-policy-status\n       %s\n' "$out"
+fi
 run "bucket-cors" aws s3api get-bucket-cors --bucket "$BUCKET" --region ap-southeast-2 --query 'CORSRules'
 run "bucket-versioning" aws s3api get-bucket-versioning --bucket "$BUCKET" --region ap-southeast-2
 run "bucket-encryption" aws s3api get-bucket-encryption --bucket "$BUCKET" --region ap-southeast-2 --query 'ServerSideEncryptionConfiguration'

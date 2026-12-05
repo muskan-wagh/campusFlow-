@@ -63,11 +63,11 @@ Current results (2026-12-05):
 | Package | Tests | Notes |
 |---|---|---|
 | `packages/contracts` | 15 | status machine + key builders |
-| `backend` | 109 | handlers, services, auth, payments, S3 presign |
+| `backend` | 126 | handlers, services, auth, payments, S3 presign, SES email |
 | `frontend-web` | 34 | OTP auth, profile, roles, application actions |
 | `frontend-mobile` | 29 | OTP helpers, profile/offline utilities, role tabs |
 
-Total: **187** automated tests. Backend line coverage is measured with
+Total: **204** automated tests. Backend line coverage is measured with
 `pnpm --filter backend test:coverage`.
 
 SAM checks (no AWS changes): `sam validate --lint -t infra/sam/template.yaml`

@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SendCampusFlowNotificationEmail",
+      "Effect": "Allow",
+      "Action": [
+        "ses:SendEmail"
+      ],
+      "Resource": [
+        "arn:aws:ses:ap-southeast-2:245530645972:identity/REPLACE_WITH_VERIFIED_SES_IDENTITY"
+      ]
+    }
+  ]
+}

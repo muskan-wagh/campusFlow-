@@ -13,6 +13,7 @@ import {
   InMemoryRealtimePublisher,
   LogEmailService,
   NotificationService,
+  type EmailService,
 } from "../services/notifications";
 import { PaymentService } from "../services/payment-service";
 import { PlacementService } from "../services/placement-service";
@@ -54,7 +55,11 @@ export interface TestCore {
   user(role: UserRole): Promise<RequestUser>;
 }
 
-export async function createTestCore(options?: { configuredPayments?: boolean }): Promise<TestCore> {
+export async function createTestCore(options?: {
+  configuredPayments?: boolean;
+  emailEnabled?: boolean;
+  email?: EmailService;
+}): Promise<TestCore> {
   const config = loadConfig({
     STAGE: "test",
     AUTH_STORE: "memory",
@@ -62,6 +67,10 @@ export async function createTestCore(options?: { configuredPayments?: boolean })
     PAYMENTS_ENABLED: "true",
     RAZORPAY_KEY_ID: options?.configuredPayments === false ? "" : "rzp_test_fake",
     RAZORPAY_KEY_SECRET: options?.configuredPayments === false ? "" : "secret",
+    EMAIL_ENABLED: options?.emailEnabled ? "true" : "false",
+    SES_FROM_EMAIL: options?.emailEnabled ? "noreply@campusflow.test" : "",
+    SES_REGION: "ap-southeast-2",
+    APP_BASE_URL: "https://app.campusflow.test",
   } as NodeJS.ProcessEnv);
 
   const store = new InMemoryEntityStore();
@@ -70,7 +79,7 @@ export async function createTestCore(options?: { configuredPayments?: boolean })
   const files = new InMemoryFileRepository();
   const s3 = new FakeS3PresignService();
   const realtime = new InMemoryRealtimePublisher();
-  const notifications = new NotificationService(store, new LogEmailService(), realtime, config);
+  const notifications = new NotificationService(store, options?.email ?? new LogEmailService(), realtime, config);
   const audit = new AuditService(store);
   const placement = new PlacementService({ store, users, profiles, files, s3, audit, notifications, config });
   const razorpay = options?.configuredPayments === false ? unconfiguredProvider() : new FakeRazorpayProvider();
