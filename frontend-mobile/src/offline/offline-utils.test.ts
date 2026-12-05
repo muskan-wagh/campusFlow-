@@ -210,6 +210,7 @@ test("formatLastSynced and deadlineLabel produce stable human labels", () => {
   assert.equal(formatLastSynced("2026-04-10T11:59:40.000Z", NOW), "Synced just now");
   assert.equal(formatLastSynced("2026-04-10T11:55:00.000Z", NOW), "Synced 5 min ago");
   assert.equal(deadlineLabel("2026-04-09T12:00:00.000Z", NOW), "Deadline passed");
-  assert.equal(deadlineLabel("2026-04-11T13:00:00.000Z", NOW), "Closes within 24 hours");
+  assert.equal(deadlineLabel("2026-04-11T06:00:00.000Z", NOW), "Closes within 24 hours");
+  assert.equal(deadlineLabel("2026-04-11T13:00:00.000Z", NOW), "Closes in 2 days");
   assert.equal(deadlineLabel("2026-04-20T12:00:00.000Z", NOW), "Closes in 10 days");
 });
