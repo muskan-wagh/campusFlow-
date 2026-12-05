@@ -1,6 +1,24 @@
 export type { HealthResponse } from "./health";
 export type { ApiErrorBody, AuthUser, MeResponse, StudentProfileSummary, UpdateMeRequest } from "./auth";
 export type { StudentProfileView, StudentProfileCompletion, UpsertStudentProfileRequest } from "./student-profile";
+export type {
+  ResumeFileView,
+  CreateResumeUploadUrlRequest,
+  CreateResumeUploadUrlResponse,
+  CompleteResumeUploadRequest,
+  CompleteResumeUploadResponse,
+  CreateFileDownloadUrlResponse,
+  ResumeContentType,
+} from "./files";
+export {
+  RESUME_ALLOWED_CONTENT_TYPES,
+  RESUME_MAX_SIZE_BYTES,
+  RESUME_PRESIGN_UPLOAD_EXPIRES_SECONDS,
+  RESUME_PRESIGN_DOWNLOAD_EXPIRES_SECONDS,
+  isAllowedResumeContentType,
+  sanitizeFileName,
+  resumeExtensionForContentType,
+} from "./files";
 
 export { UserRole, ActorRole, USER_ROLES, isUserRole } from "./roles";
 

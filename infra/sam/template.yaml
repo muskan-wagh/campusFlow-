@@ -490,6 +490,94 @@ Resources:
         EntryPoints:
           - src/handlers/student-profile.ts
 
+  ResumeFilesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AppName}-${Stage}-resume-files"
+      CodeUri: ../../backend
+      Handler: src/handlers/resume-files.handler
+      Description: CampusFlow resume upload/download presign endpoints
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${UserPoolWebClient},${UserPoolMobileClient}"
+          COGNITO_JWT_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+          AUTH_STORE: dynamodb
+      Events:
+        CreateResumeUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /v1/files/resume/upload-url
+        CompleteResumeUpload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /v1/files/resume/complete
+        GetFileDownloadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /v1/files/{fileId}/download-url
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:HeadObject
+              Resource:
+                - !Sub "${DocumentsBucket.Arn}/resumes/*"
+      Tags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/resume-files.ts
+
+  ResumeFilesFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AppName}-${Stage}-resume-files"
+      RetentionInDays: 14
+
+  ResumeFilesFunctionErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AppName}-${Stage}-resume-files-errors"
+      AlarmDescription: "Resume files Lambda errors >= 1 in 5 minutes"
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ResumeFilesFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
   Api5xxAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:

@@ -6,6 +6,7 @@ import type { StudentProfileView, UpsertStudentProfileRequest } from "@campusflo
 export interface StudentProfileRepository {
   get(userId: string): Promise<StudentProfileView | null>;
   put(userId: string, email: string, cognitoSub: string, input: UpsertStudentProfileRequest): Promise<StudentProfileView>;
+  setResumeFileId(userId: string, email: string, cognitoSub: string, resumeFileId: string): Promise<StudentProfileView>;
 }
 
 export function computeCompletion(p: { fullName?: string; phone?: string; department?: string; graduationYear?: number | null; cgpa?: number | null; skills?: string[]; resumeFileId?: string }): { completionPercentage: number; missingFields: string[] } {
@@ -87,6 +88,10 @@ export class DynamoDbStudentProfileRepository implements StudentProfileRepositor
     await this.doc.send(new PutCommand({ TableName: this.tableName, Item: item }));
     return toView(item);
   }
+
+  async setResumeFileId(userId: string, email: string, cognitoSub: string, resumeFileId: string): Promise<StudentProfileView> {
+    return this.put(userId, email, cognitoSub, { resumeFileId });
+  }
 }
 
 function toView(item: Record<string, unknown>): StudentProfileView {
@@ -123,5 +128,8 @@ export class InMemoryStudentProfileRepository implements StudentProfileRepositor
     const view: StudentProfileView = { userId, email, ...merged, completionPercentage, updatedAt: new Date().toISOString() };
     this.store.set(userId, view);
     return view;
+  }
+  async setResumeFileId(userId: string, email: string, cognitoSub: string, resumeFileId: string) {
+    return this.put(userId, email, cognitoSub, { resumeFileId });
   }
 }

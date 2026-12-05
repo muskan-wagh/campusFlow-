@@ -8,6 +8,9 @@ export interface AppConfig {
   cognitoUserPoolId?: string;
   cognitoClientIds: string[];
   cognitoIssuer?: string;
+  documentsBucketName: string;
+  resumePresignUploadExpiresSeconds: number;
+  resumePresignDownloadExpiresSeconds: number;
 }
 
 function splitCsv(value: string | undefined): string[] {
@@ -33,6 +36,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     env.COGNITO_JWT_ISSUER ||
     (cognitoUserPoolId ? `https://cognito-idp.${cognitoRegion}.amazonaws.com/${cognitoUserPoolId}` : undefined);
 
+  const uploadExpiry = Number(env.RESUME_PRESIGN_UPLOAD_EXPIRES_SECONDS ?? "300");
+  const downloadExpiry = Number(env.RESUME_PRESIGN_DOWNLOAD_EXPIRES_SECONDS ?? "300");
   return {
     stage: env.STAGE ?? env.NODE_ENV ?? "local",
     serviceName: env.SERVICE_NAME ?? "campusflow-api",
@@ -43,5 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cognitoUserPoolId,
     cognitoClientIds: splitCsv(env.COGNITO_CLIENT_IDS ?? env.COGNITO_USER_POOL_CLIENT_ID),
     cognitoIssuer,
+    documentsBucketName: env.DOCUMENTS_BUCKET_NAME ?? "campusflow-dev-documents-local",
+    resumePresignUploadExpiresSeconds: Number.isFinite(uploadExpiry) && uploadExpiry > 0 ? uploadExpiry : 300,
+    resumePresignDownloadExpiresSeconds: Number.isFinite(downloadExpiry) && downloadExpiry > 0 ? downloadExpiry : 300,
   };
 }
