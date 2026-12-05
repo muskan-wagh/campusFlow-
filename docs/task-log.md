@@ -258,3 +258,79 @@ Use this log to record what was done per task.
   - Workspace typecheck/lint/test/build: pass (contracts 15, backend 36, frontend-web 8, mobile 4).
 - **Manual verification (remaining):** Real device/emulator test with real Cognito/API; pick PDF/JPG/PNG and confirm upload/download; verify profile changes reflect on web; confirm offline cached profile view.
 - **Issues/notes:** No AWS resources created/modified/deployed. Document picker/file upload depends on Expo runtime; presigned S3 upload requires real bucket CORS/IAM.
+
+## 2026-12-05 — Tasks 4–13 backend, web, mobile and hardening (consolidated continuation)
+
+Work continued from the Task 3.4 state. Backend placement/payment/notification
+domains existed locally from earlier agent work (commit `b998eb5`); this
+continuation verified them, fixed defects, added tests, and completed the web and
+mobile applications.
+
+### Task 4.1–4.2, 5.1–5.3, 6.1–6.2, 7.1–7.2, 9.1–9.3, 10.1–10.2, 11.1–11.2 (backend)
+
+- **Summary:** Reviewed and validated the implemented backend: companies,
+  recruiters, drives, eligibility, applications with idempotency and uniqueness
+  locks, status machine + timeline, interviews, offers (including offer letters),
+  notifications (in-app/email/realtime publishers), audit log, analytics,
+  Razorpay orders/verification/webhooks/refunds, WebSocket connect/disconnect,
+  search/filter/sort/pagination, RBAC/ownership.
+- **Defects fixed:**
+  - Application status transitions were persisted on the lookup record instead of
+    the canonical application item (status GSI stayed stale). Fixed in
+    `getApplicationItem`.
+  - Company duplicate detection did not trim whitespace before normalization.
+  - Razorpay `payment.captured` webhooks could mark a payment captured with a
+    mismatched amount; the amount is now cross-checked.
+  - Disabled-email logs contained the raw recipient address; now masked.
+- **Tests added:** `placement-service.test.ts` (19 tests: RBAC, eligibility
+  reasons, idempotent apply, duplicate prevention, ownership, transitions,
+  interviews, offers, analytics, 1,000-record pagination), `ws.test.ts` (5),
+  payment webhook/ownership tests (4), HTTP webhook route test.
+- **Results:** 92 backend tests pass; line coverage 90.12% (was 78.14%).
+
+### Task 4.3, 5.4, 6.3, 7.3, 9.4, 10.3, 11.3 (web)
+
+- **Summary:** Built the role-based Next.js dashboards wired to the real API:
+  - Student: overview, drive discovery/detail/apply, applications + timeline,
+    interviews, offers (accept/decline/letter), workshop payments (Razorpay
+    checkout, verified states, refund states), notifications.
+  - TPO: overview, drives (create/edit/publish/close/archive/assign
+    recruiter/applicants), companies, recruiters, analytics dashboard, audit log,
+    payments + refunds, users, candidate detail.
+  - Recruiter: overview, assigned drives, applicant review, interviews & offers
+    activity, candidate detail.
+- **Fixes:** pre-existing type errors (`StatusAction` import, notification bell
+  narrowing), React set-state-in-effect lint violations, Next.js 16
+  cache-components prerender issues (server pages awaiting `params`, Suspense,
+  `instant = false`, client `CurrentYear`).
+- **Tests added:** `roles.test.ts` (6), `application-actions.test.ts` (4).
+- **Results:** web typecheck/lint/tests (18) and production build (33 routes) pass.
+
+### Task 4.4, 5.4, 6.4, 7.4, 9.4, 11.3, 12.1–12.5 (mobile)
+
+- **Summary:** Wired the existing Expo screens into a role-aware shell
+  (`HomeShell`) with bottom tabs, unread badge, offline banner, network status and
+  the sync engine. Student tabs: Drives, Applications, Interviews, Offers, Inbox,
+  Profile (profile + workshop payment card). Recruiter: Review, Inbox, Account.
+  TPO: Inbox, Account (admin management stays web-first, stated honestly).
+- **Offline:** SQLite cache, offline reads, pending application queue with
+  idempotency keys, sync/reconciliation and retry are wired through
+  `useSyncEngine`; duplicates are prevented server-side by idempotency + lock.
+- **Payments:** creates a server order and lists backend-verified payment states;
+  the UI explicitly states that in-app checkout is not faked and completes on the
+  web portal (documented scope per Task 11.3).
+- **Tests:** `roles.test.ts` added; `offline-utils.test.ts` corrected (a 25-hour
+  deadline is not "within 24 hours") and included in the test script.
+- **Results:** mobile typecheck passes; 18 node tests pass.
+
+### Task 13.1–13.4 (hardening and deliverables)
+
+- Contract/envelope documentation corrected to match the implementation.
+- Postman collection + environment added (`docs/postman/`).
+- Security review completed (`docs/security-review.md`).
+- Deployment readiness review + manual checklist added (`docs/deployment.md`);
+  `sam validate` and `sam build` pass locally. No AWS changes performed.
+- Demo walkthrough and acceptance report added
+  (`docs/demo-walkthrough.md`, `docs/acceptance-report.md`).
+- **Blocked/manual:** real Cognito login, S3 uploads, Razorpay checkout and any
+  AWS deployment require the existing AWS resources and explicit approval.

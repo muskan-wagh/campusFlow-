@@ -7,7 +7,9 @@
 - AWS CLI configured (credentials/SSO) for the target account
 - AWS SAM CLI installed
 - Node.js 20+ and pnpm installed
-- Region: `ap-south-1`
+- Primary stack region: `ap-south-1` (DynamoDB, Lambda, API Gateway)
+- Existing Cognito User Pool and documents S3 bucket live in `ap-southeast-2`
+  (cross-region reference only - see the readiness review below)
 
 Verify:
 
@@ -42,12 +44,16 @@ pnpm --version
 
 ## Baseline resources in template (`infra/sam/template.yaml`)
 
-- HTTP API Gateway (API Gateway v2) with CORS
-- Lambda `GET /v1/health` (Node.js 20, arm64, esbuild bundle)
-- CloudWatch log group for health Lambda (14-day retention)
-- CloudWatch alarms: Lambda errors, Lambda throttles, API 5xx
-- S3 private documents bucket (block public access, SSE-S3, versioning, CORS for presigned uploads)
+- HTTP API Gateway (API Gateway v2) with CORS allowlist and throttling
+- Lambda functions (Node.js 24, arm64, esbuild bundles from `backend/dist-lambda`):
+  `health`, `me`, `student-profile`, `resume-files`, `core-api` (catch-all
+  `/v1/{proxy+}`), `ws-connect`
+- WebSocket API (`$connect` / `$disconnect`) used for realtime notifications
+- CloudWatch log groups (14-day retention) and error/throttle/5xx alarms
 - DynamoDB single-table resource definition (import-ready; matches existing table)
+- Existing documents S3 bucket is **referenced by parameter**, not created
+- Cognito User Pool/app clients/groups are defined for IaC reference only -
+  deploying as-is would create duplicates (see readiness review)
 
 ## Validate / build (safe, no AWS changes)
 
@@ -132,3 +138,88 @@ EXPO_PUBLIC_API_BASE_URL=https://<api-id>.execute-api.ap-south-1.amazonaws.com/d
 Store in AWS SSM Parameter Store / Secrets Manager (Task 11+):
 - Razorpay key id/secret/webhook secret
 - Any future third-party credentials
+
+---
+
+## Deployment readiness review (2026-12-05)
+
+### Verified locally (no AWS changes)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend build | `pnpm --filter backend build` | pass |
+| Lambda bundles | `pnpm --filter backend build:lambda` | pass (`backend/dist-lambda`) |
+| SAM validate | `sam validate --lint -t infra/sam/template.yaml` | valid |
+| SAM build | `sam build -t infra/sam/template.yaml` | Build Succeeded |
+
+### Existing AWS resources (must be preserved, never recreated)
+
+| Resource | Identifier | Region | Strategy |
+|---|---|---|---|
+| DynamoDB table | `CampusFlow-dev` | `ap-south-1` | CloudFormation **import** into the stack (Retain). Template properties must match exactly. |
+| Cognito User Pool | `ap-southeast-2_zw9E6Z13B` | `ap-southeast-2` | Reference via parameters. **Cannot be imported** into an `ap-south-1` stack (CloudFormation is regional). |
+| Cognito web client | `4b8civ9f1e403i2ntprfq73r5v` | `ap-southeast-2` | Parameter/env only. |
+| Cognito mobile client | `1ojrtiqjd91e4ge4iv6mj8vf8d` | `ap-southeast-2` | Parameter/env only. |
+| S3 documents bucket | `campusflow-dev-documents-muskan` | `ap-southeast-2` | Parameter `DocumentsBucketName`; never create a second bucket. |
+
+### Blockers before any deployment (require explicit approval)
+
+1. **Cognito cross-region**: the template currently defines `UserPool`,
+   `UserPoolWebClient`, `UserPoolMobileClient` and groups as resources. Because
+   the real pool is in `ap-southeast-2` and the stack is in `ap-south-1`, these
+   cannot be imported. Deploying as-is would create duplicate Cognito resources
+   (forbidden). Before deployment, replace the resource references with
+   parameters (`CognitoUserPoolId`, `CognitoUserPoolClientId`,
+   `CognitoJwtIssuer`, and a mobile client id) and remove/disable the Cognito
+   resource definitions - a reviewed template change that needs approval.
+2. **DynamoDB import**: create an import change set for `CampusFlowTable`
+   (identifier `TableName=CampusFlow-dev`), execute, then drift-detect.
+3. **SAM artifact bucket**: `sam deploy` creates/uses an S3 bucket for artifacts
+   (`resolve_s3 = true`). This is billed storage (pennies) - flag before
+   proceeding.
+4. **Secrets**: Razorpay keys must be supplied via parameters/SSM, never committed.
+
+### Cost implications (zero-cost assessment)
+
+| Service | Configuration | Expected cost |
+|---|---|---|
+| Lambda | 256-512 MB arm64, on-demand, low demo traffic | Free tier covers the demo |
+| API Gateway HTTP API | Pay per request | Free tier covers the demo |
+| WebSocket API | Pay per message/connection minute | Negligible for a demo |
+| DynamoDB | On-demand, tiny dataset | Free tier |
+| S3 | Existing bucket, few MB | Negligible |
+| CloudWatch | 14-day logs, a few alarms | Alarms beyond the free tier are ~$0.10/alarm-month |
+| Cognito | Existing pool, email OTP | Free tier |
+| SES | Disabled (`EMAIL_ENABLED=false`) | $0 |
+| NAT/EC2/RDS/ALB | Not used | $0 |
+
+Do not enable SES production, NAT Gateway, EC2, RDS or paid load balancers.
+
+### Deployment commands (only after approval)
+
+```bash
+# 1. Build backend bundles and SAM artifacts
+pnpm --filter backend build:lambda
+sam build -t infra/sam/template.yaml
+
+# 2. Review the change set without executing
+sam deploy --config-file infra/sam/samconfig.toml --config-env dev \
+  --no-execute-changeset
+
+# 3. Execute only after reviewing the change set
+sam deploy --config-file infra/sam/samconfig.toml --config-env dev
+```
+
+### Manual deployment checklist
+
+- [ ] Explicit approval received for AWS changes.
+- [ ] Cognito references converted to parameters (no duplicate pool/clients).
+- [ ] DynamoDB `CampusFlow-dev` imported with Retain; drift detection clean.
+- [ ] S3 bucket settings verified: Block Public Access ON, encryption, versioning,
+      CORS for the web origin (`PUT/GET/HEAD`).
+- [ ] Razorpay test keys + webhook secret stored safely (SSM/Secrets Manager).
+- [ ] `sam deploy --no-execute-changeset` reviewed (no resource replacement).
+- [ ] Deploy executed; stack status `CREATE_COMPLETE`/`UPDATE_COMPLETE`.
+- [ ] Web/mobile `.env` updated with the API URL and Cognito ids.
+- [ ] Smoke test `GET /v1/health`; sign in with OTP; upload a resume; run the demo.
+- [ ] CloudWatch alarms visible; logs retained 14 days.

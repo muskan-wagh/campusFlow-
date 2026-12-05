@@ -49,6 +49,7 @@ Thumbs.db
 .idea/
 
 # AWS SAM
+.aws-sam/
 infra/sam/.aws-sam/
 .sam-build/
 

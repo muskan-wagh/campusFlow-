@@ -1,0 +1,843 @@
+{
+  "info": {
+    "name": "CampusFlow API",
+    "description": "CampusFlow placement API. Import the CampusFlow environment, set the three role tokens (Cognito access tokens), then run requests top-down. Local backend: pnpm --filter backend dev (http://localhost:4000/v1).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/v1"
+    },
+    {
+      "key": "studentToken",
+      "value": "local-student"
+    },
+    {
+      "key": "tpoToken",
+      "value": "local-tpo"
+    },
+    {
+      "key": "recruiterToken",
+      "value": "local-recruiter"
+    },
+    {
+      "key": "companyId",
+      "value": ""
+    },
+    {
+      "key": "recruiterId",
+      "value": ""
+    },
+    {
+      "key": "driveId",
+      "value": ""
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "roundId",
+      "value": ""
+    },
+    {
+      "key": "offerId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "razorpayOrderId",
+      "value": ""
+    },
+    {
+      "key": "fileId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "razorpayWebhookSecret",
+      "value": "whsec_test_only"
+    }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "Me (student)",
+          "header": [
+            {
+              "key": "Authorization",
+              "value": "Bearer {{studentToken}}"
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/me"
+          }
+        },
+        {
+          "name": "Me (TPO)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student profile & files",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/profile"
+          }
+        },
+        {
+          "name": "Update my profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sam Student\",\n  \"phone\": \"+919999999999\",\n  \"department\": \"CSE\",\n  \"graduationYear\": 2027,\n  \"cgpa\": 8.2,\n  \"skills\": [\"TypeScript\", \"Node\"]\n}"
+            },
+            "url": "{{baseUrl}}/students/me/profile"
+          }
+        },
+        {
+          "name": "Profile completion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/profile/completion"
+          }
+        },
+        {
+          "name": "Resume upload URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"resume.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 102400\n}"
+            },
+            "url": "{{baseUrl}}/files/resume/upload-url"
+          }
+        },
+        {
+          "name": "Resume complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{fileId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/files/resume/complete"
+          }
+        },
+        {
+          "name": "File download URL",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/files/{{fileId}}/download-url"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TPO setup",
+      "item": [
+        {
+          "name": "Create company",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Corp\",\n  \"industry\": \"Software\",\n  \"location\": \"Bengaluru\"\n}"
+            },
+            "url": "{{baseUrl}}/companies"
+          }
+        },
+        {
+          "name": "List companies",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/companies?limit=20"
+          }
+        },
+        {
+          "name": "Create recruiter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"recruiter@campusflow.local\",\n  \"fullName\": \"Rita Recruiter\",\n  \"companyId\": \"{{companyId}}\",\n  \"designation\": \"Talent Lead\"\n}"
+            },
+            "url": "{{baseUrl}}/recruiters"
+          }
+        },
+        {
+          "name": "Create drive (draft)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"title\": \"SDE Intern\",\n  \"description\": \"Build web and mobile products.\",\n  \"jobLocation\": \"Bengaluru\",\n  \"employmentType\": \"Internship\",\n  \"applicationDeadline\": \"2027-01-31T18:00:00.000Z\",\n  \"eligibility\": {\n    \"minCgpa\": 7,\n    \"allowedDepartments\": [\"CSE\"],\n    \"requireResume\": false\n  }\n}"
+            },
+            "url": "{{baseUrl}}/drives"
+          }
+        },
+        {
+          "name": "Assign recruiter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recruiterId\": \"{{recruiterId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/drives/{{driveId}}/assign-recruiter"
+          }
+        },
+        {
+          "name": "Publish drive",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/publish"
+          }
+        },
+        {
+          "name": "Analytics overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/analytics/overview"
+          }
+        },
+        {
+          "name": "Audit events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/audit-events?limit=50"
+          }
+        },
+        {
+          "name": "Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/users"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student applications",
+      "item": [
+        {
+          "name": "Discover drives",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives?eligibleOnly=true&limit=20"
+          }
+        },
+        {
+          "name": "Drive detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}"
+          }
+        },
+        {
+          "name": "Eligibility check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/eligibility-check"
+          }
+        },
+        {
+          "name": "Apply to drive",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "postman-apply-0001"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coverNote\": \"Excited about this role.\"\n}"
+            },
+            "url": "{{baseUrl}}/drives/{{driveId}}/applications"
+          }
+        },
+        {
+          "name": "My applications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/applications"
+          }
+        },
+        {
+          "name": "Application detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recruiter review",
+      "item": [
+        {
+          "name": "My recruiter profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/recruiters/me"
+          }
+        },
+        {
+          "name": "My assigned drives",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/recruiters/me/drives"
+          }
+        },
+        {
+          "name": "Drive applicants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/applications?limit=20"
+          }
+        },
+        {
+          "name": "Start review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Profile looks strong\"\n}"
+            },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/review"
+          }
+        },
+        {
+          "name": "Shortlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/shortlist"
+          }
+        },
+        {
+          "name": "Schedule interview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roundType\": \"Technical\",\n  \"scheduledAt\": \"2027-02-10T10:00:00.000Z\",\n  \"meetingLink\": \"https://meet.example.com/abc\",\n  \"instructions\": \"Bring your laptop.\"\n}"
+            },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/interviews"
+          }
+        },
+        {
+          "name": "Interview outcome",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"rating\": 4,\n  \"feedbackNotes\": \"Strong fundamentals\",\n  \"outcome\": \"SELECTED\"\n}"
+            },
+            "url": "{{baseUrl}}/interviews/{{roundId}}"
+          }
+        },
+        {
+          "name": "Issue offer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{recruiterToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"SDE Intern\",\n  \"ctc\": \"12 LPA\",\n  \"currency\": \"INR\"\n}"
+            },
+            "url": "{{baseUrl}}/applications/{{applicationId}}/offer"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student offers & notifications",
+      "item": [
+        {
+          "name": "My interviews",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/interviews"
+          }
+        },
+        {
+          "name": "My offers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/offers"
+          }
+        },
+        {
+          "name": "Accept offer",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACCEPTED\"\n}"
+            },
+            "url": "{{baseUrl}}/offers/{{offerId}}/status"
+          }
+        },
+        {
+          "name": "Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications?limit=20"
+          }
+        },
+        {
+          "name": "Unread count",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/unread-count"
+          }
+        },
+        {
+          "name": "Mark all read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/read-all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments (Razorpay test mode)",
+      "item": [
+        {
+          "name": "Create workshop order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"WORKSHOP_FEE\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/orders"
+          }
+        },
+        {
+          "name": "Verify payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentId\": \"{{paymentId}}\",\n  \"razorpayOrderId\": \"{{razorpayOrderId}}\",\n  \"razorpayPaymentId\": \"pay_TEST\",\n  \"razorpaySignature\": \"sig_TEST\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/verify"
+          }
+        },
+        {
+          "name": "Report failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Checkout dismissed\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/{{paymentId}}/failure"
+          }
+        },
+        {
+          "name": "My payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/me"
+          }
+        },
+        {
+          "name": "Razorpay webhook (signed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-razorpay-signature",
+                "value": "{{razorpayWebhookSecret}}"
+              },
+              {
+                "key": "x-razorpay-event-id",
+                "value": "evt_postman_1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": { \"entity\": { \"id\": \"pay_TEST\", \"order_id\": \"{{razorpayOrderId}}\", \"amount\": 49900 } }\n  }\n}"
+            },
+            "url": "{{baseUrl}}/payments/webhook"
+          }
+        },
+        {
+          "name": "All payments (TPO)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/payments"
+          }
+        },
+        {
+          "name": "Refund payment (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountMinor\": 20000,\n  \"reason\": \"Partial refund\"\n}"
+            },
+            "url": "{{baseUrl}}/payments/{{paymentId}}/refund"
+          }
+        }
+      ]
+    }
+  ]
+}

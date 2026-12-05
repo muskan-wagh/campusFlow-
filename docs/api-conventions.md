@@ -43,58 +43,49 @@ These conventions apply to all CampusFlow backend APIs. Task 1.2 defines contrac
 | 429 | Too Many Requests | Rate limit exceeded |
 | 500 | Internal Server Error | Unexpected server error |
 
-## 4) Success response format
+## 4) Success response format (implemented)
 
-All successful JSON APIs use:
-
-```json
-{
-  "success": true,
-  "data": {},
-  "requestId": "req_..."
-}
-```
-
-List response:
+Handlers return the resource payload directly as JSON (no extra envelope), with the
+request id in the `x-request-id` response header:
 
 ```json
-{
-  "success": true,
-  "data": {
-    "items": [],
-    "nextCursor": null
-  },
-  "requestId": "req_..."
-}
+{ "driveId": "drv_...", "title": "SDE Intern", "...": "..." }
 ```
 
-## 5) Error response format
+List responses are:
+
+```json
+{ "items": [], "nextCursor": null }
+```
+
+`nextCursor` is omitted when there are no more pages.
+
+## 5) Error response format (implemented)
 
 All errors use:
 
 ```json
 {
-  "success": false,
   "error": {
     "code": "VALIDATION_ERROR",
     "message": "Human readable message",
-    "details": [
-      { "field": "cgpa", "message": "CGPA must be between 0 and 10" }
-    ]
-  },
-  "requestId": "req_..."
+    "requestId": "req_...",
+    "details": { "field": "cgpa", "message": "CGPA must be between 0 and 10" }
+  }
 }
 ```
 
 ### Error codes
 
-- `VALIDATION_ERROR`
-- `UNAUTHORIZED`
-- `FORBIDDEN`
-- `NOT_FOUND`
-- `CONFLICT`
-- `RATE_LIMITED`
-- `INTERNAL_ERROR`
+- `VALIDATION_ERROR` (400)
+- `UNAUTHORIZED` (401)
+- `FORBIDDEN` (403)
+- `NOT_FOUND` (404)
+- `CONFLICT` (409)
+- `NOT_ELIGIBLE` (422, application-specific)
+- `PAYMENTS_NOT_CONFIGURED` (503)
+- `INVALID_WEBHOOK_SIGNATURE` (400)
+- `INTERNAL_ERROR` (500)
 
 ## 6) Request validation conventions
 
@@ -180,3 +171,118 @@ Implemented (backend/local handler + SAM route scaffold; no AWS deployment perfo
 - Max size: 5 MB (enforced on presign request and upload completion metadata)
 - Bucket must remain private; uploads/downloads only via short-lived presigned URLs.
 - S3 CORS must allow browser PUT/GET/HEAD from approved frontend origins (SAM template includes baseline CORS rule; real bucket config applies only when deployed/approved).
+
+## 13) Endpoint reference (implemented)
+
+Auth: `Authorization: Bearer <Cognito access token>` on every route except
+`GET /v1/health` and `POST /v1/payments/webhook` (Razorpay signature instead).
+
+### System and identity
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/v1/health` | public |
+| GET | `/v1/me` | any authenticated |
+| PATCH | `/v1/me` | any authenticated |
+
+### Student profile and files
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/v1/students/me/profile` | STUDENT |
+| PUT | `/v1/students/me/profile` | STUDENT |
+| GET | `/v1/students/me/profile/completion` | STUDENT |
+| POST | `/v1/files/resume/upload-url` | STUDENT |
+| POST | `/v1/files/resume/complete` | STUDENT |
+| GET | `/v1/files/{fileId}/download-url` | owner, TPO, assigned recruiter with access evidence |
+
+### Companies and recruiters
+
+| Method | Path | Roles |
+|---|---|---|
+| POST | `/v1/companies` | TPO |
+| GET | `/v1/companies` | any authenticated |
+| GET | `/v1/companies/{companyId}` | any authenticated |
+| PATCH | `/v1/companies/{companyId}` | TPO |
+| POST | `/v1/recruiters` | TPO |
+| GET | `/v1/recruiters` | TPO |
+| GET | `/v1/recruiters/me` | RECRUITER |
+| GET | `/v1/recruiters/me/drives` | RECRUITER |
+| PATCH | `/v1/recruiters/{recruiterId}` | TPO |
+
+### Drives
+
+| Method | Path | Roles |
+|---|---|---|
+| POST | `/v1/drives` | TPO |
+| GET | `/v1/drives` | any (students see published only; recruiters see assigned only) |
+| GET | `/v1/drives/{driveId}` | any (scoped as above) |
+| PUT/PATCH | `/v1/drives/{driveId}` | TPO |
+| POST | `/v1/drives/{driveId}/publish` | TPO |
+| POST | `/v1/drives/{driveId}/close` | TPO |
+| POST | `/v1/drives/{driveId}/archive` | TPO |
+| POST | `/v1/drives/{driveId}/assign-recruiter` | TPO |
+| POST | `/v1/drives/{driveId}/eligibility-check` | STUDENT |
+| POST | `/v1/drives/{driveId}/applications` | STUDENT (`Idempotency-Key` required) |
+| GET | `/v1/drives/{driveId}/applications` | TPO, assigned RECRUITER |
+
+Query parameters for drive lists: `q`, `status`, `branch`, `location`, `jobType`,
+`companyId`, `eligibleOnly`, `limit`, `cursor`.
+
+### Applications, interviews and offers
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/v1/students/me/applications` | STUDENT |
+| GET | `/v1/applications/{applicationId}` | owner student, TPO, assigned recruiter |
+| PATCH | `/v1/applications/{applicationId}/status` | TPO, assigned RECRUITER |
+| POST | `/v1/applications/{applicationId}/review` | TPO, assigned RECRUITER |
+| POST | `/v1/applications/{applicationId}/shortlist` | TPO, assigned RECRUITER |
+| POST | `/v1/applications/{applicationId}/reject` | TPO, assigned RECRUITER |
+| POST | `/v1/applications/{applicationId}/select` | TPO, assigned RECRUITER |
+| POST/GET | `/v1/applications/{applicationId}/interviews` | management / access as above |
+| POST | `/v1/applications/{applicationId}/offer` | TPO, assigned RECRUITER |
+| GET | `/v1/students/me/interviews` | STUDENT |
+| PUT/PATCH | `/v1/interviews/{roundId}` | TPO, assigned RECRUITER |
+| GET | `/v1/students/me/offers` | STUDENT |
+| GET | `/v1/offers/{offerId}` | owner student, TPO, assigned recruiter |
+| PATCH/POST | `/v1/offers/{offerId}/status` | student (accept/decline), TPO/recruiter (withdraw) |
+| POST | `/v1/offers/{offerId}/upload-url` | TPO, assigned RECRUITER |
+| POST | `/v1/offers/{offerId}/complete` | TPO, assigned RECRUITER |
+| GET | `/v1/offers/{offerId}/download-url` | owner student, TPO, assigned recruiter |
+
+### Notifications
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/v1/notifications` | own notifications (`unreadOnly`, `limit`, `cursor`) |
+| GET | `/v1/notifications/unread-count` | own |
+| POST | `/v1/notifications/read-all` | own |
+| POST | `/v1/notifications/{notificationId}/read` | own |
+
+### Payments (Razorpay test mode)
+
+| Method | Path | Roles |
+|---|---|---|
+| POST | `/v1/payments/orders` | STUDENT |
+| POST | `/v1/payments/verify` | STUDENT (owner) |
+| GET | `/v1/payments/me` | STUDENT |
+| GET | `/v1/payments/{paymentId}` | owner student, TPO |
+| POST | `/v1/payments/{paymentId}/refund` | TPO |
+| POST | `/v1/payments/{paymentId}/failure` | owner student |
+| POST | `/v1/payments/webhook` | Razorpay signature (`x-razorpay-signature`, `x-razorpay-event-id`) |
+| GET | `/v1/admin/payments` | TPO |
+
+### Admin
+
+| Method | Path | Roles |
+|---|---|---|
+| GET | `/v1/admin/analytics/overview` | TPO |
+| GET | `/v1/admin/audit-events` | TPO (`entityType`, `action`, `actorUserId`, `from`, `to`, `limit`, `cursor`) |
+| GET | `/v1/admin/users` | TPO (`role`) |
+
+### WebSocket
+
+- `wss://.../$connect?token=<Cognito access token>` stores the connection.
+- `$disconnect` removes it.
+- The core API publishes notification events via `postToConnection`.
