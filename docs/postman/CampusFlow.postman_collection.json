@@ -369,6 +369,64 @@
             ],
             "url": "{{baseUrl}}/admin/users"
           }
+        },
+        {
+          "name": "PATCH admin user role/status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/users/{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"RECRUITER\",\n  \"status\": \"ACTIVE\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE company",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/companies/{{companyId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE drive (archive)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tpoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}"
+          },
+          "response": []
         }
       ]
     },
