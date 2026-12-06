@@ -113,7 +113,12 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (path.endsWith("request-otp")) {
-          const roleInput = typeof body.role === "string" ? body.role.toUpperCase() : UserRole.STUDENT;
+          // Backend validation of the selected role: it must be provided and be
+          // a known application role (never inferred, never silently defaulted).
+          if (typeof body.role !== "string" || body.role.trim() === "") {
+            throw new AppError(400, "VALIDATION_ERROR", "Role is required. Choose Student, Recruiter or TPO.");
+          }
+          const roleInput = body.role.trim().toUpperCase();
           if (!Object.values(UserRole).includes(roleInput as UserRole)) {
             throw new AppError(400, "VALIDATION_ERROR", "Role must be STUDENT, TPO or RECRUITER");
           }

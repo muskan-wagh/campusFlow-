@@ -51,6 +51,24 @@ Expected response (example):
 
 Local backend logs are structured JSON lines and include `requestId`.
 
+## Local OTP fallback (no email)
+
+The real login OTP is sent by AWS Cognito, not by this backend. If Cognito's
+email does not arrive (spam, daily quota, or an unverified sender), use the
+local-only fallback:
+
+1. Set `LOCAL_OTP_ENABLED=true` in `backend/.env` (it is already the default in
+   the example file and is ignored when `AUTH_STORE=dynamodb`).
+2. Set `NEXT_PUBLIC_LOCAL_OTP_ENABLED=true` in `frontend-web/.env.local` and
+   restart `pnpm dev:web`.
+3. Open `http://localhost:3000/login` and use the **Local OTP (no email)** card.
+   The code appears on the next screen and in the backend terminal. It expires
+   after 5 minutes and allows 5 attempts.
+
+This path issues the existing `local:ROLE:email` token and is only mounted by
+the local server (`backend/src/local.ts`). It is never part of the Lambda
+handlers, so it does not work against a deployed API.
+
 ## Build / checks
 
 ```bash

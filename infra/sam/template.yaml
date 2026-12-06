@@ -475,11 +475,39 @@ Resources:
           RAZORPAY_WEBHOOK_SECRET: !Ref RazorpayWebhookSecret
           WEBSOCKET_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
       Events:
-        CoreAny:
+        # Explicit methods instead of ANY: an ANY route also catches OPTIONS
+        # preflights and forwards them to this authenticated Lambda, causing
+        # 401s in the browser. With specific methods, API Gateway answers
+        # preflight requests itself from the API's CorsConfiguration.
+        CoreGet:
           Type: HttpApi
           Properties:
             ApiId: !Ref HttpApi
-            Method: ANY
+            Method: GET
+            Path: /v1/{proxy+}
+        CorePost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /v1/{proxy+}
+        CorePut:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PUT
+            Path: /v1/{proxy+}
+        CorePatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: PATCH
+            Path: /v1/{proxy+}
+        CoreDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: DELETE
             Path: /v1/{proxy+}
       Policies:
         - AWSLambdaBasicExecutionRole

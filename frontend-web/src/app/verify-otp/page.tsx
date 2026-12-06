@@ -7,31 +7,48 @@ import { Icon } from "@/components/icon";
 import { Alert } from "@/components/ui";
 import {
   confirmEmailOtp,
+  confirmLocalOtp,
   friendlyAuthError,
+  getLocalPendingAuth,
   getPendingAuth,
   isCognitoConfigured,
   startEmailOtpSignIn,
+  startLocalOtpSignIn,
+  storeLocalPendingAuth,
   storePendingAuth,
+  type LocalPendingAuth,
 } from "@/lib/auth";
-import { getMe } from "@/lib/api";
-import { roleHomePath } from "@/lib/roles";
+import { getMe, validateRole } from "@/lib/api";
+import { roleHomePath, type UserRole } from "@/lib/roles";
 
 export default function VerifyOtpPage() {
   const router = useRouter();
   const [pending] = useState(() => (typeof window === "undefined" ? null : getPendingAuth()));
-  const [email] = useState(pending?.email ?? "");
+  const [localPending, setLocalPending] = useState<LocalPendingAuth | null>(() =>
+    typeof window === "undefined" ? null : getLocalPendingAuth(),
+  );
+  const [email] = useState(() => localPending?.email ?? pending?.email ?? "");
   const [session, setSession] = useState(pending?.session ?? "");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const isLocal = Boolean(localPending);
+  // The role chosen on the sign-in screen. Only a claim until the backend
+  // validates it against the server-side account role.
+  const selectedRole: UserRole | null = localPending?.role ?? pending?.role ?? null;
 
   useEffect(() => {
-    if (!pending || !isCognitoConfigured()) {
+    if (!localPending && (!pending || !isCognitoConfigured())) {
+      router.replace("/login");
+      return;
+    }
+    // A role selection is mandatory at sign-in; send users back if it is absent.
+    if (!selectedRole) {
       router.replace("/login");
     }
-  }, [pending, router]);
+  }, [localPending, pending, router, selectedRole]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -41,11 +58,25 @@ export default function VerifyOtpPage() {
       setError("Enter the one-time code from your email.");
       return;
     }
+    if (!selectedRole) {
+      setError("Select your role on the sign-in screen before continuing.");
+      return;
+    }
     setLoading(true);
     try {
-      await confirmEmailOtp(email, session, code);
+      if (isLocal) {
+        await confirmLocalOtp(email, code);
+      } else {
+        await confirmEmailOtp(email, session, code);
+      }
+      // Backend validation of the selected role (not just frontend selection):
+      // rejects unknown roles and any mismatch with the server-side account
+      // role. Permissions are then enforced per request by the backend (RBAC).
+      const validated = await validateRole(selectedRole);
       const me = await getMe();
-      router.replace(roleHomePath(me.user.role));
+      const role = me.user.role ?? validated.role;
+      // Redirect to the dashboard matching the (validated) selected role.
+      router.replace(roleHomePath(role));
     } catch (err) {
       setError(friendlyAuthError(err));
     } finally {
@@ -58,10 +89,17 @@ export default function VerifyOtpPage() {
     setInfo(null);
     setResending(true);
     try {
-      const next = await startEmailOtpSignIn(email);
-      setSession(next.session);
-      storePendingAuth(email, next.session);
-      setInfo("A new code is on its way to your inbox.");
+      if (isLocal && localPending) {
+        const next = await startLocalOtpSignIn(email, localPending.role);
+        setLocalPending(next);
+        storeLocalPendingAuth(next);
+        setInfo(`A new local code is ready: ${next.devCode}`);
+      } else {
+        const next = await startEmailOtpSignIn(email);
+        setSession(next.session);
+        storePendingAuth(email, next.session, selectedRole ?? undefined);
+        setInfo("A new code is on its way to your inbox.");
+      }
     } catch (err) {
       setError(friendlyAuthError(err));
     } finally {
@@ -99,10 +137,29 @@ export default function VerifyOtpPage() {
           <Link href="/login" className="auth-back">
             <Icon name="chevron-left" size={15} /> Change email
           </Link>
-          <h2>Check your inbox</h2>
+          <h2>{isLocal ? "Local OTP" : "Check your inbox"}</h2>
           <p>
-            We sent a one-time code to <strong>{email || "your email"}</strong>.
+            {isLocal ? (
+              <>
+                Local development mode for <strong>{email || "your email"}</strong>. Use the code below
+                or check the backend terminal — no email is sent.
+              </>
+            ) : (
+              <>
+                We sent a one-time code to <strong>{email || "your email"}</strong>.
+              </>
+            )}
           </p>
+
+          {isLocal && localPending?.devCode ? (
+            <div style={{ marginTop: 18 }}>
+              <Alert tone="info" title="Local demo code">
+                <span className="mono" style={{ fontSize: 24, letterSpacing: 4 }}>
+                  {localPending.devCode}
+                </span>
+              </Alert>
+            </div>
+          ) : null}
 
           <form className="auth-form" onSubmit={onSubmit}>
             <div className="field">
@@ -132,11 +189,13 @@ export default function VerifyOtpPage() {
           </form>
           <div className="row" style={{ marginTop: 14 }}>
             <button type="button" className="btn btn-secondary btn-sm" onClick={onResend} disabled={resending}>
-              {resending ? "Resending…" : "Resend code"}
+              {resending ? "Resending…" : isLocal ? "Generate new local code" : "Resend code"}
             </button>
           </div>
           <p className="auth-footer-note">
-            Didn&apos;t receive it? Check your spam folder, or resend a fresh code.
+            {isLocal
+              ? "This local OTP is for development only. It never works in a deployed environment."
+              : "Didn't receive it? Check your spam folder, or resend a fresh code."}
           </p>
         </div>
       </section>

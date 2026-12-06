@@ -1,7 +1,39 @@
 # CampusFlow Deployment (AWS SAM, Sydney)
 
-> Status: **prepared, NOT deployed**. No AWS resources were created or modified.
-> Deployment requires explicit approval from the project owner.
+> Status: **deployed to `dev` on 2026-12-05 (UTC)**. Stack `campusflow-dev` is
+> `UPDATE_COMPLETE` in `ap-southeast-2`. The deployment was performed after
+> explicit approval, with every change set reviewed before execution.
+
+## Deployed endpoints (dev)
+
+| Endpoint | Value |
+|---|---|
+| HTTP API id | `xhumrbnb55` |
+| Health | `https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev/v1/health` |
+| WebSocket | `wss://srf2w8ekhd.execute-api.ap-southeast-2.amazonaws.com/dev` |
+| Core API Lambda | `CampusFlow-dev-core-api` |
+| Cognito pool / clients | `ap-southeast-2_zw9E6Z13B` / web `4b8civ9f1e403i2ntprfq73r5v`, mobile `1ojrtiqjd91e4ge4iv6mj8vf8d` |
+
+Verified after deploy: health returns `200`, unauthenticated `/v1/me` and core
+API calls return `401`, and preflight `OPTIONS` from
+`https://campus-flow-beta-azure.vercel.app` returns `204` with the correct
+CORS headers. All six Lambda functions, six log groups and six alarms exist.
+
+Deployment notes:
+- Sign-in used `aws login --profile campusflow-login` (account `245530645972`,
+  `AccountFullAccessRole`); the old `campusflow-deployer` access keys were
+  invalid and left untouched.
+- A leftover unmanaged Lambda `CampusFlow-dev-health` (manual 295-byte test
+  function, no stack) blocked the first change set with
+  `AWS::EarlyValidation::ResourceExistenceCheck`; it was deleted with approval
+  before the create change set was re-generated.
+- The core API route was changed from `ANY /v1/{proxy+}` to explicit
+  GET/POST/PUT/PATCH/DELETE routes. An `ANY` route also matches `OPTIONS`,
+  which sent browser preflights to the authenticated Lambda (401). With
+  explicit methods API Gateway answers preflight itself (204).
+- Cognito email OTP now goes through SES (`DEVELOPER` sender
+  `muskanwagh1608@gmail.com`), verified with a test user; see
+  `docs/ses-email-setup.md`. SES remains in the sandbox.
 
 ## Verified architecture (2026-12-05)
 
@@ -187,31 +219,36 @@ Nothing below has been executed against AWS.
 6. **Region and stack** - `ap-southeast-2` (Sydney), stack `campusflow-dev`,
    stage `dev`.
 7. **Remaining blockers**
-   - No AWS credentials in this environment, so the change set has not been
-     generated. Command (after approval): `sam deploy --config-file
-     infra/sam/samconfig.toml --config-env dev --no-execute-changeset`.
-   - The deploying principal's permissions have not been verified.
-   - Confirm stack `campusflow-dev` does not already exist before deploying.
-   - Vercel production origin is unknown: `CorsAllowedOrigins` and
-     `AppBaseUrl` still point at localhost.
+   - ~~No AWS credentials, change set not generated.~~ Resolved: signed in
+     with `aws login --profile campusflow-login` and reviewed both change
+     sets before execution.
+   - ~~Deploying principal's permissions unverified.~~ Resolved:
+     `AccountFullAccessRole` created the stack successfully.
+   - ~~Confirm stack does not already exist.~~ Resolved: it did not exist;
+     it is now `UPDATE_COMPLETE`.
+   - ~~Vercel production origin unknown.~~ Resolved in `samconfig.toml`:
+     `https://campus-flow-beta-azure.vercel.app` in `CorsAllowedOrigins` and
+     `AppBaseUrl`.
    - The documents S3 bucket CORS currently allows only `http://localhost:3000`;
      browser presigned uploads need the Vercel origin (separate approved change).
-   - Razorpay test keys/webhook secret and SES identity are not configured
-     (both features stay disabled).
+   - Razorpay test keys/webhook secret are not configured (payments stay in
+     test mode). The backend notification SES path is still disabled; the
+     verified SES identity is used only by Cognito for email OTP.
    - `CampusFlow-dev` has PITR and deletion protection disabled; enabling them is
      a separate approved change recommended before go-live.
-   - Cognito has no test users yet.
+   - Cognito has one SES test user (`muskanwagh1608@gmail.com`); real users and
+     SES production access are still needed before go-live.
 
 ## Manual checklist
 
-- [ ] Explicit approval for AWS changes.
-- [ ] Read-only inspection confirms existing resources (done for Cognito/S3/table; re-check before deploy).
-- [ ] Deployment IAM policy attached (separate from the read-only policy).
-- [ ] Vercel production origin chosen; `CorsAllowedOrigins` and `AppBaseUrl` set.
+- [x] Explicit approval for AWS changes.
+- [x] Read-only inspection confirms existing resources (done for Cognito/S3/table; re-check before deploy).
+- [ ] Deployment IAM policy attached (separate from the read-only policy). Deployed with `AccountFullAccessRole`; the scoped deployer policy is still optional.
+- [x] Vercel production origin chosen; `CorsAllowedOrigins` and `AppBaseUrl` set.
 - [ ] Razorpay test keys provided (optional) via SSM/Secrets Manager, never git.
-- [ ] `sam deploy --no-execute-changeset` reviewed: only Add entries.
-- [ ] Stack status `CREATE_COMPLETE`.
-- [ ] Health endpoint returns 200.
+- [x] `sam deploy --no-execute-changeset` reviewed: only Add entries (create) and stack-managed changes (CORS route fix).
+- [x] Stack status `UPDATE_COMPLETE` (created `CREATE_COMPLETE`).
+- [x] Health endpoint returns 200; preflight from the Vercel origin returns 204.
 - [ ] Web/mobile env files updated with the API, Cognito and WS values.
 - [ ] Cognito test user per role created manually; OTP sign-in verified.
 - [ ] Resume upload/download verified through the real bucket.

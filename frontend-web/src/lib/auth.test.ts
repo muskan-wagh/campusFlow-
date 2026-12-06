@@ -2,16 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearPendingAuth,
   confirmEmailOtp,
+  confirmLocalOtp,
   friendlyAuthError,
   getCognitoConfig,
+  getLocalPendingAuth,
   getPendingAuth,
   getTokens,
   getValidAccessToken,
   isCognitoConfigured,
   isLocalDevAuthEnabled,
+  isLocalOtpEnabled,
   refreshTokens,
   signOut,
   startEmailOtpSignIn,
+  startLocalOtpSignIn,
   storePendingAuth,
   storeTokens,
 } from "./auth";
@@ -31,6 +35,7 @@ function fetchMock() {
 beforeEach(() => {
   process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID = CLIENT;
   process.env.NEXT_PUBLIC_COGNITO_REGION = "ap-southeast-2";
+  delete process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED;
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -39,6 +44,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID;
   delete process.env.NEXT_PUBLIC_COGNITO_REGION;
+  delete process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED;
 });
 
 describe("Cognito configuration", () => {
@@ -121,6 +127,76 @@ describe("email OTP sign-in", () => {
     fetchMock().mockResolvedValue(jsonResponse({ AuthenticationResult: {} }));
     await expect(confirmEmailOtp("student@example.edu", "s1", "123456")).rejects.toThrow(/did not return tokens/);
     expect(getTokens()).toBeNull();
+  });
+});
+
+describe("local OTP fallback", () => {
+  it("is opt-in through NEXT_PUBLIC_LOCAL_OTP_ENABLED", () => {
+    expect(isLocalOtpEnabled()).toBe(false);
+    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
+    expect(isLocalOtpEnabled()).toBe(true);
+  });
+
+  it("requests a code and stores the pending local challenge", async () => {
+    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
+    const fetch = fetchMock().mockResolvedValue(
+      jsonResponse({
+        email: "student@example.edu",
+        role: "STUDENT",
+        code: "123456",
+        expiresAt: Date.now() + 300_000,
+      }),
+    );
+
+    const pending = await startLocalOtpSignIn(" Student@Example.edu ", "STUDENT");
+
+    expect(pending).toMatchObject({ email: "student@example.edu", role: "STUDENT", devCode: "123456" });
+    expect(getLocalPendingAuth()).toMatchObject({ email: "student@example.edu", role: "STUDENT", devCode: "123456" });
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://localhost:4000/v1/auth/local/request-otp");
+    expect(JSON.parse(String(init.body))).toEqual({ email: "student@example.edu", role: "STUDENT" });
+  });
+
+  it("verifies the code, stores a local token and clears pending auth", async () => {
+    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
+    fetchMock()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          email: "tpo@example.edu",
+          role: "TPO",
+          code: "654321",
+          expiresAt: Date.now() + 300_000,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          accessToken: "local:TPO:tpo@example.edu",
+          idToken: "local:TPO:tpo@example.edu",
+          expiresAt: Date.now() + 3_600_000,
+          role: "TPO",
+          email: "tpo@example.edu",
+        }),
+      );
+
+    await startLocalOtpSignIn("tpo@example.edu", "TPO");
+    const tokens = await confirmLocalOtp("tpo@example.edu", "654321");
+
+    expect(tokens).toMatchObject({
+      localDev: true,
+      role: "TPO",
+      accessToken: "local:TPO:tpo@example.edu",
+    });
+    expect(getTokens()?.localDev).toBe(true);
+    expect(getLocalPendingAuth()).toBeNull();
+  });
+
+  it("surfaces local backend errors", async () => {
+    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
+    fetchMock().mockResolvedValue(
+      jsonResponse({ error: { code: "VALIDATION_ERROR", message: "Incorrect local OTP." } }, false),
+    );
+
+    await expect(confirmLocalOtp("student@example.edu", "000000")).rejects.toThrow("Incorrect local OTP.");
   });
 });
 

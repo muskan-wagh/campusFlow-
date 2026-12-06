@@ -618,6 +618,19 @@ export function getMe() {
   return apiFetch<MeResponse>("/me");
 }
 
+/**
+ * Backend re-validation of the role selected at sign-in. The client-side
+ * selection is only a claim: the backend verifies it against the server-side
+ * role and rejects mismatches/unknown roles. Role-based permissions are then
+ * enforced per-request server-side regardless of what the client sends.
+ */
+export function validateRole(role: Role) {
+  return apiFetch<{ ok: true; role: Role; userId: string; email: string; status: "ACTIVE" | "INACTIVE" }>(
+    "/auth/validate-role",
+    { method: "POST", body: JSON.stringify({ role }) },
+  );
+}
+
 export function getStudentProfile() {
   return apiFetch<StudentProfile>("/students/me/profile");
 }

@@ -1,6 +1,6 @@
-import { UserRole, type MeResponse, type UpdateMeRequest } from "@campusflow/contracts";
+import { isUserRole, UserRole, type MeResponse, type UpdateMeRequest, type ValidateRoleResponse } from "@campusflow/contracts";
 import { badRequest, forbidden, notFound } from "../lib/errors";
-import { requireRole, roleFromGroups } from "../auth/rbac";
+import { requireActiveUser, requireRole, roleFromGroups } from "../auth/rbac";
 import type { AuthenticatedIdentity, RequestAuthContext, RequestUser } from "../auth/context";
 import type { UserRepository } from "../repositories/user-repository";
 import type { AuditService } from "./audit";
@@ -88,6 +88,30 @@ export class UserService {
     });
 
     return this.getMe({ ...context, user: updated });
+  }
+
+  /**
+   * Validate a role selected at sign-in. `requestedRole` is client-supplied
+   * input and is NEVER trusted: it must (1) be a known application role and
+   * (2) exactly match the server-resolved role from the verified identity and
+   * the authoritative user record. Any mismatch or unknown value is rejected;
+   * this check never grants or changes a role.
+   */
+  validateSelectedRole(context: RequestAuthContext, requestedRole: unknown): ValidateRoleResponse {
+    if (typeof requestedRole !== "string" || !isUserRole(requestedRole)) {
+      throw badRequest("role must be one of STUDENT, TPO or RECRUITER");
+    }
+    const user = requireActiveUser(context.user);
+    if (user.role !== requestedRole) {
+      throw forbidden("Selected role does not match your account role");
+    }
+    return {
+      ok: true,
+      role: user.role,
+      userId: user.userId,
+      email: user.email,
+      status: user.status,
+    };
   }
 
   /** TPO-only administrative role/status change with an append-only audit record. */

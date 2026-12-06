@@ -132,6 +132,16 @@ async function route(event: ApiGatewayHttpEvent, request: RequestContext): Promi
 
   const { ctx, svc } = await authenticate(event);
 
+  // ---------------- Auth: sign-in role validation ----------------
+  // The role selected on the sign-in screen is re-validated server-side against
+  // the verified identity + authoritative user record. Client input is never
+  // trusted; a mismatch or unknown role is rejected (no self-assignment).
+  if (m === "POST" && path === "/v1/auth/validate-role") {
+    const body = asObject(requestBody<Record<string, unknown>>(event));
+    const result = new UserService(svc.users, svc.audit).validateSelectedRole(ctx, body.role);
+    return jsonResponse(200, result, request.requestId);
+  }
+
   // ---------------- Companies ----------------
   if (m === "POST" && path === "/v1/companies") {
     const body = requestBody<CreateCompanyRequest>(event);

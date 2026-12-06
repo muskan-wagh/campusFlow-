@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageStackLogGroups",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DeleteLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:TagResource",
+        "logs:UntagResource",
+        "logs:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:logs:ap-southeast-2:245530645972:log-group:/aws/lambda/CampusFlow-dev-*",
+        "arn:aws:logs:ap-southeast-2:245530645972:log-group:/aws/lambda/CampusFlow-dev-*:*"
+      ]
+    },
+    {
+      "Sid": "ManageStackAlarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:DeleteAlarms",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource"
+      ],
+      "Resource": "arn:aws:cloudwatch:ap-southeast-2:245530645972:alarm:CampusFlow-dev-*"
+    }
+  ]
+}

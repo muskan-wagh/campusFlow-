@@ -1,8 +1,11 @@
 # SES email notifications - preparation and manual setup
 
-> Status: **prepared, disabled by default**. `EMAIL_ENABLED=false`, no SES
-> identity exists, no IAM permission is attached and no email has been sent.
-> Nothing in AWS was created or changed for this document.
+> Status (updated 2026-12-05): the SES identity `muskanwagh1608@gmail.com` is
+> verified and Cognito email OTP now uses it (`EmailSendingAccount=DEVELOPER`,
+> `From`/`Reply-To` = that address). The Cognito email service-linked role was
+> created automatically. The backend notification path below is still disabled
+> (`EMAIL_ENABLED=false`, no IAM permission attached) — only OTP delivery was
+> requested. SES remains in the sandbox (verified recipients only, 200/day).
 
 Region: **`ap-southeast-2` (Sydney)** for the SES identity and the backend.
 
@@ -109,12 +112,28 @@ File: `infra/iam/ses-notifications-policy.json`
   `v=DMARC1; p=none; rua=mailto:dmarc@example.edu`, then tighten policy.
 - If only an email-address identity is verified, no DNS changes are needed.
 
-## 6. Cognito OTP stays separate
+## 6. Cognito email OTP via SES (done 2026-12-05)
 
-Cognito login email OTP is sent by Cognito's own message delivery configuration
-(`COGNITO_DEFAULT` sender today). It is completely independent of these SES
-application notifications. Do not change Cognito configuration while setting
-up SES.
+Cognito delivers login OTP emails through SES. This is separate from the
+backend notification path above — no SAM parameter or Lambda permission was
+changed for it.
+
+- Pool `ap-southeast-2_zw9E6Z13B` was updated with a full-config
+  `UpdateUserPool` request; only `EmailConfiguration` changed. Snapshots:
+  `/tmp/opencode/campusflow-userpool-before.json` and `...-after.json`.
+- `EmailSendingAccount=DEVELOPER`, `SourceArn=arn:aws:ses:ap-southeast-2:245530645972:identity/muskanwagh1608@gmail.com`,
+  `From` and `Reply-To` = `muskanwagh1608@gmail.com`.
+- Cognito created service-linked role
+  `AWSServiceRoleForAmazonCognitoIdpEmailService` with the AWS-managed
+  `AmazonCognitoIdpEmailServiceRolePolicy`; no SES identity policy was needed.
+- Verified with test user `muskanwagh1608@gmail.com`: `InitiateAuth` with
+  `USER_AUTH`/`PREFERRED_CHALLENGE=EMAIL_OTP` returned `EMAIL_OTP` with
+  `CODE_DELIVERY_DELIVERY_MEDIUM=EMAIL`. SES CloudWatch `Send` showed 5 sends
+  (invitation + 3 OTPs + 1 direct SES test).
+- Sandbox limitation: only verified recipients receive mail. Request SES
+  production access before creating real users. To roll back, restore the
+  snapshot's `EmailConfiguration` (`COGNITO_DEFAULT`) with another full
+  `UpdateUserPool` request.
 
 ## 7. Tests
 

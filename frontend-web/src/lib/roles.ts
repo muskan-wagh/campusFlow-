@@ -12,6 +12,13 @@ export const ROLE_SHORT_LABELS: Record<UserRole, string> = {
   RECRUITER: "Recruiter",
 };
 
+/** Sign-in role picker options (label text exactly as shown to users). */
+export const ROLE_SELECT_OPTIONS: Array<{ value: UserRole; label: string }> = [
+  { value: "STUDENT", label: "Student" },
+  { value: "RECRUITER", label: "Recruiter" },
+  { value: "TPO", label: "TPO" },
+];
+
 export const ROLE_HOME_PATHS: Record<UserRole, string> = {
   STUDENT: "/dashboard/student",
   TPO: "/dashboard/tpo",

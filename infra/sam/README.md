@@ -4,8 +4,12 @@ CampusFlow AWS SAM infrastructure for the Sydney (`ap-southeast-2`) deployment.
 
 ## Current status
 
-- Template/config prepared and validated locally.
-- **No AWS deploy performed.** `sam deploy` requires explicit approval.
+- Template/config validated locally and **deployed to `dev`** on 2026-12-05
+  (UTC): stack `campusflow-dev` is `UPDATE_COMPLETE` in `ap-southeast-2`.
+- HTTP API: `https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev`;
+  WebSocket: `wss://srf2w8ekhd.execute-api.ap-southeast-2.amazonaws.com/dev`.
+- Core API uses explicit GET/POST/PUT/PATCH/DELETE routes instead of `ANY` so
+  API Gateway answers CORS preflight (`OPTIONS`) itself.
 - The existing DynamoDB table, Cognito pool and S3 bucket are referenced, never
   managed by this stack.
 
@@ -60,5 +64,5 @@ managed manually (CORS must be updated with the Vercel origin after approval).
 - [x] S3 privacy, encryption and Block Public Access verified read-only
 - [ ] Deployment IAM policy attached (separate from read-only inspection)
 - [ ] Vercel origin added to API Gateway CORS parameters and S3 bucket CORS
-- [ ] `sam deploy --no-execute-changeset` reviewed
-- [ ] Explicit approval, then deploy
+- [x] `sam deploy --no-execute-changeset` reviewed
+- [x] Explicit approval, then deploy (`campusflow-dev`, `UPDATE_COMPLETE`)

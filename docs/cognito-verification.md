@@ -20,7 +20,7 @@ Existing resources (do not recreate):
 | Email verification | Auto-verified |
 | Self-registration | Enabled (`AllowAdminCreateUserOnly: false`) |
 | MFA | Off |
-| Email sender | `COGNITO_DEFAULT` |
+| Email sender | `DEVELOPER` — SES identity `muskanwagh1608@gmail.com` (since 2026-12-05) |
 | Deletion protection | Active |
 | Groups | `STUDENT`, `TPO`, `RECRUITER` |
 | Users | **0** |
@@ -46,14 +46,21 @@ rejected. Leave it alone unless a cleanup is approved.
   JWKS, pins the issuer, checks `token_use`, allows only the two client ids and
   reads roles exclusively from `cognito:groups`.
 - There is no hosted UI/OAuth redirect, so callback URLs are not required today.
-- SES is not involved: Cognito delivers the OTP email.
+- Cognito delivers the OTP email through the verified SES identity
+  `muskanwagh1608@gmail.com` (`EmailSendingAccount=DEVELOPER`, `From` and
+  `Reply-To` set to that address). The Cognito email service-linked role was
+  created automatically; verified by 5 SES sends during OTP testing.
 
 ## Known gaps
 
-- **Zero users**: login has never been exercised against this pool.
+- **One test user**: `muskanwagh1608@gmail.com` (CONFIRMED) was created to test
+  OTP delivery. Login/OTP confirmation itself was not completed — the code was
+  never submitted back to Cognito.
 - The TPO/RECRUITER groups must be assigned manually in the Cognito console
   (there is no in-app group-management API).
-- `COGNITO_DEFAULT` email has a daily sending quota and can land in spam.
+- SES is still in the sandbox: OTP email reaches only verified recipients
+  (currently `muskanwagh1608@gmail.com`), with a 200/day, 1/second quota.
+  Request SES production access before onboarding real users.
 - Access/id tokens are not revoked on logout (the client only clears local
   tokens); they stay valid until expiry (~1 hour).
 

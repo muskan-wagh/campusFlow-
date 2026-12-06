@@ -29,6 +29,24 @@ export interface UpdateMeRequest {
   phone?: string;
 }
 
+/**
+ * Sign-in role assertion. The `role` a client selects at sign-in is only a
+ * claim: the backend validates it against the server-resolved, authoritative
+ * user record and rejects anything that does not match (never self-assign).
+ */
+export interface ValidateRoleRequest {
+  role: UserRole;
+}
+
+export interface ValidateRoleResponse {
+  ok: true;
+  /** Server-resolved role (source of truth); equals the validated selection. */
+  role: UserRole;
+  userId: string;
+  email: string;
+  status: "ACTIVE" | "INACTIVE";
+}
+
 export interface ApiErrorBody {
   error: {
     code: string;
