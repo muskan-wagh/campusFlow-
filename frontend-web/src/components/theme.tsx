@@ -37,7 +37,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("system");
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
 
-  // Read persisted choice after mount (SSR-safe).
+  // Read persisted choice after mount (SSR-safe). State writes happen inside a
+  // microtask callback, never synchronously in the effect body.
   useEffect(() => {
     let stored: Theme = "system";
     try {
@@ -46,10 +47,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       stored = "system";
     }
-    setThemeState(stored);
     const resolved = resolve(stored);
-    setResolvedTheme(resolved);
     applyTheme(resolved);
+    queueMicrotask(() => {
+      setThemeState(stored);
+      setResolvedTheme(resolved);
+    });
   }, []);
 
   // Follow OS changes while in "system" mode.

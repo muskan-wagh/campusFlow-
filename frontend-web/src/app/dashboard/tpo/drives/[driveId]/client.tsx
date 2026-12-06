@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ApplicantsTable } from "@/components/applicants-table";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DriveForm } from "@/components/drive-form";
 import { EligibilityCard } from "@/components/eligibility-card";
 import { Icon } from "@/components/icon";
@@ -32,6 +34,7 @@ export default function TpoDriveDetailClient({ driveId }: { driveId: string }) {
   const [success, setSuccess] = useState<string | null>(null);
   const [recruiterId, setRecruiterId] = useState("");
   const [editOpen, setEditOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   async function runAction(key: string, action: () => Promise<unknown>, message: string) {
     setBusy(key);
@@ -68,7 +71,7 @@ export default function TpoDriveDetailClient({ driveId }: { driveId: string }) {
   if (drive.error && !drive.data) {
     return (
       <div className="stack">
-        <Link href="/dashboard/tpo/drives" className="breadcrumb"><Icon name="chevron-left" size={14} /> Back to drives</Link>
+        <Breadcrumbs items={[{ label: "Drives", href: "/dashboard/tpo/drives" }, { label: "Drive" }]} />
         <Alert tone="error" title="Drive unavailable">{drive.error}</Alert>
       </div>
     );
@@ -78,7 +81,7 @@ export default function TpoDriveDetailClient({ driveId }: { driveId: string }) {
 
   return (
     <div className="stack">
-      <Link href="/dashboard/tpo/drives" className="breadcrumb"><Icon name="chevron-left" size={14} /> Back to drives</Link>
+      <Breadcrumbs items={[{ label: "Drives", href: "/dashboard/tpo/drives" }, { label: data.title }]} />
 
       <PageHeader
         eyebrow={data.companyName}
@@ -106,7 +109,7 @@ export default function TpoDriveDetailClient({ driveId }: { driveId: string }) {
               </button>
             ) : null}
             {data.status !== "ARCHIVED" ? (
-              <button type="button" className="btn btn-danger btn-sm" onClick={() => void runAction("archive", () => archiveDrive(driveId), "Drive archived.")} disabled={busy !== null}>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => setArchiveOpen(true)} disabled={busy !== null}>
                 Archive
               </button>
             ) : null}
@@ -186,6 +189,20 @@ export default function TpoDriveDetailClient({ driveId }: { driveId: string }) {
           <LoadingBlock label="Loading companies…" />
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        onConfirm={() => {
+          setArchiveOpen(false);
+          void runAction("archive", () => archiveDrive(driveId), "Drive archived.");
+        }}
+        title="Archive this drive?"
+        description="Archived drives are removed from active review. Applicants and history are preserved, but the drive can no longer be edited or published."
+        confirmLabel="Archive drive"
+        tone="danger"
+        busy={busy === "archive"}
+      />
     </div>
   );
 }
