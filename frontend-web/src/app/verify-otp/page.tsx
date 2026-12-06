@@ -120,7 +120,7 @@ export default function VerifyOtpPage() {
           </span>
         </Link>
         <div className="auth-brand-copy">
-          <p className="eyebrow" style={{ color: "#a5b4fc" }}>
+          <p className="eyebrow">
             One step away
           </p>
           <h1>Your placement workspace is ready.</h1>

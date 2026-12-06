@@ -141,7 +141,7 @@ export default function LoginPage() {
         </Link>
 
         <div className="auth-brand-copy">
-          <p className="eyebrow" style={{ color: "#a5b4fc" }}>
+          <p className="eyebrow">
             Campus placements, orchestrated
           </p>
           <h1>One calm place for every placement conversation.</h1>

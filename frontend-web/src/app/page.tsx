@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon } from "@/components/icon";
 import { CurrentYear } from "@/components/current-year";
+import { ThemeToggle } from "@/components/theme";
 
 const FEATURES = [
   {
@@ -37,6 +38,7 @@ export default function Home() {
         <nav className="marketing-nav-links" aria-label="Main navigation">
           <a href="#platform">Platform</a>
           <a href="#roles">For every role</a>
+          <ThemeToggle />
           <Link href="/login" className="btn btn-primary btn-sm">
             Sign in
           </Link>
