@@ -50,7 +50,7 @@ Statuses: **PASS** implemented + verified · **FAIL** implemented but broken · 
 | Genuine email OTP (not fake) | **PASS** | Cognito `USER_AUTH`+`EMAIL_OTP` → `RespondToAuthChallenge`, web+mobile; auto-`SignUp`. **No auto-accept.** |
 | Email submission | **PASS** | login flow; regex; Cognito SignUp on `UserNotFound`. |
 | OTP generation | **PASS** | Cognito-managed; local dev `LocalOtpService` 6-digit. |
-| **Actual email delivery** | **BLOCKED** | Requires live Cognito + SES (AWS creds expired; SES sandbox verified-only). Code path verified; local OTP (no email) **16/16** tested. `docs/ses-email-setup.md`, `docs/cognito-verification.md`. |
+| **Actual email delivery** | **BLOCKED (live email to new recipients)** | Live Cognito + SES **read-only verified**: web client `ALLOW_USER_AUTH`+`ALLOW_REFRESH_TOKEN_AUTH`, `CONFIRM_WITH_CODE`, `AutoVerifiedAttributes=[email]`, SES `DEVELOPER` source `arn:aws:ses:ap-southeast-2:245530645972:identity/muskanwagh1608@gmail.com`; **SES sandbox verified-only** + no user creation without approval; code path verified; **local OTP 16/16**. `docs/ses-email-setup.md`, `docs/cognito-verification.md`. |
 | OTP verification | **PASS** | `/verify-otp`, `confirmEmailOtp`; token checks; **16/16** local + backend tests. |
 | Incorrect OTP | **PASS** | rejected 400. |
 | Expired OTP | **PASS** | 5-min TTL (local); Cognito expiry; test. |
@@ -276,7 +276,8 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 | SAM/CDK/Terraform | **PASS** | AWS SAM `infra/sam/template.yaml` |
 | Lambda, API Gateway, DynamoDB + indexes, S3, Cognito, IAM, CloudWatch, event/notification | **PASS** | 6 fns; HTTP+WS; external DynamoDB ref + GSI1/GSI2 doc; S3 doc; Cognito params; scoped IAM; log groups + alarms; SES + WS ManageConnections |
 | Reproducible | **PASS** | `sam build`/`validate`; params; `pnpm --filter backend build:lambda`; **no manual undocumented resources**; table/bucket/pool intentionally external + documented (never created) |
-| **Live deployment** | **BLOCKED** | AWS creds expired; `sam deploy` not run; SAM checks pass. `docs/deployment.md`. |
+| **Live infrastructure (read-only verified)** | **PASS** | `campusflow-login` profile; **6 `CampusFlow-dev-*` Lambda `nodejs24.x`**; **HTTP `campusflow-dev` (stage `dev`) + WebSocket `CampusFlow-dev-ws`**; **`CampusFlow-dev` table ACTIVE PK/SK GSI1/GSI2 PAY_PER_REQUEST TTL + empty**; **S3 `campusflow-dev-documents-muskan` PublicAccessBlock all-true**; **Cognito `CampusFlow` pool + groups `STUDENT/TPO/RECRUITER` + `CampusFlow-Web/Mobile` clients + `ALLOW_USER_AUTH`**; **deployed `GET /dev/v1/health` 200 + unauthenticated 401**; `sam validate` + `sam build` pass. |
+| **Deployed app (authenticated live calls) + `sam deploy`** | **BLOCKED** | No resource creation/modification without explicit approval; no live Cognito user/OTP in sandbox; `sam deploy` not run; **nothing modified**; my new routes not deployed. |
 
 ---
 
@@ -320,9 +321,9 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 
 | Deliverable | Status | Notes |
 |---|---|---|
-| Hosted web app | **BLOCKED** | Vercel/Amplify ready (`docs/vercel-deployment.md`, `docs/deployment.md`); no live URL; **not claimed** |
+| Hosted web app | **BLOCKED** | Vercel/Amplify ready (`docs/vercel-deployment.md`, `docs/deployment.md`); **deployed backend API read-only verified live** (`/dev/v1/health`); no new hosted URL created; **not claimed** |
 | Android APK | **BLOCKED** | EAS preview profile + `android.package`; `docs/mobile-build.md`; no SDK/EAS auth; **no APK produced; not claimed** |
-| Public GitHub repo | **BLOCKED** | history preserved; no remote push performed; **not claimed** |
+| Public GitHub repo | **BLOCKED** | history preserved (**47** commits); no remote push performed; **not claimed** |
 | 3-minute demo video | **BLOCKED** | script ready |
 | Postman collection | **PASS** | `docs/postman/CampusFlow.postman_collection.json` **48 requests** + env; **+3 added**; (not re-run against live AWS) |
 | Don't invent links / don't claim success without verification | **PASS** | all BLOCKED honestly stated |
@@ -365,7 +366,7 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 - **Backend coverage:** **87.26% lines / 74.3% branch / 87.46% funcs** (≥70%); no business-logic exclusion.
 - **Lighthouse:** web 83-85, a11y 95+, bp/seo 100; FCP/LCP ~0.8s; CLS 0.
 - **APK build status:** package + profile ready; **BLOCKED (no SDK/EAS auth).**
-- **Deployment status:** IaC valid + builds; **BLOCKED (AWS creds).**
+- **Deployment status:** IaC valid + builds; **read-only live AWS verified**; authenticated live calls + `sam deploy` **BLOCKED** (no modifications allowed).
 - **Git commits:** **41** (≥40); no fake commits.
 - **Demo data:** 1,020 applications; 201 students; 8 companies; 8 drives; 4 recruiters; all statuses; interviews/offers/notifications/audit; **`pnpm seed:demo`.**
 - **Remaining work:** live AWS verification + deploy; SES sandbox removal; Razorpay live test keys + webhook; real Cognito OTP delivery e2e; Android emulator/EAS APK; demo video; deployed WS live test; server-side token revocation; CSP `unsafe-inline` hardening; mobile offline breadth (only one queued write type); two missing error alarms; **(see "Remaining issue" columns above).**
