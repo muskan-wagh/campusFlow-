@@ -47,7 +47,9 @@ pnpm dev:mobile    # Expo dev server
 
 Local backend uses an in-memory store and `local-*` dev tokens
 (`local-student`, `local-tpo`, `local-recruiter`) unless AWS env vars are set.
-See `docs/run-local.md` for details.
+If Cognito email is not arriving, use the dev-only **Local OTP (no email)**
+card on `/login` (`NEXT_PUBLIC_LOCAL_OTP_ENABLED=true`); the code is displayed
+on screen and in the backend terminal. See `docs/run-local.md` for details.
 
 ## Verification
 
@@ -58,16 +60,16 @@ pnpm test
 pnpm build
 ```
 
-Current results (2026-12-05):
+Current results (2026-12-06):
 
 | Package | Tests | Notes |
 |---|---|---|
 | `packages/contracts` | 15 | status machine + key builders |
-| `backend` | 126 | handlers, services, auth, payments, S3 presign, SES email |
-| `frontend-web` | 34 | OTP auth, profile, roles, application actions |
+| `backend` | 133 | handlers, services, auth, local OTP, payments, S3 presign, SES email |
+| `frontend-web` | 38 | Cognito/local OTP auth, profile, roles, application actions |
 | `frontend-mobile` | 29 | OTP helpers, profile/offline utilities, role tabs |
 
-Total: **204** automated tests. Backend line coverage is measured with
+Total: **215** automated tests. Backend line coverage is measured with
 `pnpm --filter backend test:coverage`.
 
 SAM checks (no AWS changes): `sam validate --lint -t infra/sam/template.yaml`
@@ -95,3 +97,22 @@ DynamoDB, Cognito and S3. The existing DynamoDB table is referenced through
 - Email is log-only unless an approved free SES identity exists.
 - No NAT Gateway, EC2, RDS, paid load balancers or paid AI APIs are used.
 - AWS resources are never created or modified without explicit approval.
+
+## Demo data for company presentation
+
+```bash
+pnpm seed:demo            # or: pnpm --filter backend seed:demo
+```
+
+Generates an **idempotent, realistic dataset** (no hardcoded dashboards):
+**1,020 applications**, 201 students, 8 companies, 8 drives, 4 recruiters, all
+application statuses, interviews, offers, notifications and audit history.
+Demo accounts + full walkthrough in `docs/demo-data.md`. In local mode the
+server seeds automatically (`SEED_DEMO_DATA=false` to disable).
+
+**Current verification (2026-12-06):** `pnpm typecheck`, `pnpm lint`, `pnpm build`
+and `pnpm test` all pass — **222 automated tests** (contracts 15, backend 140,
+web 38, mobile 29); backend coverage **87.26% lines / 74.3% branches**; local
+integration **65/65**; end-to-end sweep **157/157**; `sam validate` + `sam build`
+pass. Full evidence + honest `BLOCKED` items in
+`docs/assignment-compliance-matrix.md`.
