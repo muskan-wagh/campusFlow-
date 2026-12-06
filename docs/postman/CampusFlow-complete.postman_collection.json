@@ -1,0 +1,2421 @@
+{
+  "info": {
+    "name": "CampusFlow API — Complete (All Endpoints)",
+    "description": "Auto-generated complete collection for CampusFlow (Option A Campus Placement Tracker SaaS).\nSet `baseUrl` (local: http://localhost:4000/v1 · deployed: https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev/v1) and `token` (role token).\nAuth: `Authorization: Bearer <token>`. Roles: STUDENT, TPO, RECRUITER. See docs/postman manual testing guide.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/health"
+              },
+              "status": "ok",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"ok\",\n  \"service\": \"campusflow-api\",\n  \"stage\": \"dev\",\n  \"timestamp\": \"2026-12-06T00:00:00.000Z\",\n  \"requestId\": \"req\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/me"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/me"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"user\": {\n    \"userId\": \"u1\",\n    \"email\": \"s@x.local\",\n    \"role\": \"STUDENT\",\n    \"status\": \"ACTIVE\"\n  },\n  \"studentProfile\": {\n    \"profileExists\": true,\n    \"completionPercentage\": 86,\n    \"resumeUploaded\": true\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sam Student\",\n  \"phone\": \"+919999999999\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/me"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"user\": {\n    \"userId\": \"u1\",\n    \"name\": \"Sam Student\",\n    \"phone\": \"+919999999999\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth — Local OTP (local backend only, not deployed)",
+      "item": [
+        {
+          "name": "Request local OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/local/request-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student@campusflow.local\",\n  \"role\": \"STUDENT\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/local/request-otp"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": true,\n  \"email\": \"student@campusflow.local\",\n  \"role\": \"STUDENT\",\n  \"code\": \"123456\",\n  \"expiresAt\": 0,\n  \"delivery\": \"local-console\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Verify local OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/local/verify-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student@campusflow.local\",\n  \"code\": \"123456\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/auth/local/verify-otp"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"accessToken\": \"local:STUDENT:student@campusflow.local\",\n  \"idToken\": \"local:STUDENT:student@campusflow.local\",\n  \"tokenType\": \"Bearer\",\n  \"expiresIn\": 43200,\n  \"expiresAt\": 0,\n  \"role\": \"STUDENT\",\n  \"localDev\": true\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Student profile & files",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/profile"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/students/me/profile"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"userId\": \"u1\",\n  \"fullName\": \"Sam Student\",\n  \"phone\": \"+919999999999\",\n  \"email\": \"s@x.local\",\n  \"department\": \"CSE\",\n  \"graduationYear\": 2026,\n  \"cgpa\": 8.5,\n  \"skills\": [\n    \"TypeScript\"\n  ],\n  \"completionPercentage\": 100\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update my profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sam Student\",\n  \"phone\": \"+919999999999\",\n  \"department\": \"CSE\",\n  \"graduationYear\": 2026,\n  \"cgpa\": 8.5,\n  \"skills\": [\n    \"TypeScript\",\n    \"React\"\n  ]\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PUT",
+                "url": "{{baseUrl}}/students/me/profile"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"userId\": \"u1\",\n  \"fullName\": \"Sam Student\",\n  \"completionPercentage\": 100\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Profile completion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/profile/completion"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/students/me/profile/completion"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"userId\": \"u1\",\n  \"completionPercentage\": 100,\n  \"missingFields\": []\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Resume upload-url",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/files/resume/upload-url",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"resume.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 1024\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/files/resume/upload-url"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"fileId\": \"f1\",\n  \"uploadUrl\": \"https://...presigned...\",\n  \"method\": \"PUT\",\n  \"expiresInSeconds\": 300,\n  \"requiredHeaders\": {\n    \"Content-Type\": \"application/pdf\"\n  },\n  \"maxSizeBytes\": 5242880,\n  \"allowedContentTypes\": [\n    \"application/pdf\",\n    \"image/jpeg\",\n    \"image/png\"\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Resume complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/files/resume/complete",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{fileId}}\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/files/resume/complete"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"file\": {\n    \"fileId\": \"f1\",\n    \"uploadStatus\": \"UPLOADED\"\n  },\n  \"profileResumeFileId\": \"f1\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "File download-url",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/files/{{fileId}}/download-url"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/files/{{fileId}}/download-url"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"downloadUrl\": \"https://...presigned...\",\n  \"expiresInSeconds\": 300\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Companies",
+      "item": [
+        {
+          "name": "List companies",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/companies?limit=20&q=acme"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/companies?limit=20&q=acme"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"companyId\": \"c1\",\n      \"name\": \"Acme\",\n      \"industry\": \"Software\",\n      \"location\": \"Bengaluru\",\n      \"active\": true\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Create company (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/companies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Corp\",\n  \"industry\": \"Software\",\n  \"location\": \"Bengaluru\",\n  \"website\": \"https://acme.example\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/companies"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"companyId\": \"c1\",\n  \"name\": \"Acme Corp\",\n  \"active\": true\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Get company",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/companies/{{companyId}}"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/companies/{{companyId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"companyId\": \"c1\",\n  \"name\": \"Acme Corp\",\n  \"active\": true\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update company (TPO)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/companies/{{companyId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"industry\": \"Fintech\",\n  \"active\": true\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/companies/{{companyId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"companyId\": \"c1\",\n  \"industry\": \"Fintech\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Delete company (TPO, soft)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/companies/{{companyId}}"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/companies/{{companyId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"companyId\": \"c1\",\n  \"active\": false\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Recruiters",
+      "item": [
+        {
+          "name": "List recruiters (TPO)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/recruiters?limit=20"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/recruiters?limit=20"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"recruiterId\": \"r1\",\n      \"email\": \"recruiter@x.local\",\n      \"fullName\": \"Rita\",\n      \"companyId\": \"c1\",\n      \"active\": true\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Create recruiter (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recruiters",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"recruiter@x.local\",\n  \"fullName\": \"Rita Recruiter\",\n  \"companyId\": \"{{companyId}}\",\n  \"designation\": \"Hiring Manager\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/recruiters"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"recruiterId\": \"r1\",\n  \"email\": \"recruiter@x.local\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update recruiter (TPO)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/recruiters/{{recruiterId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true,\n  \"fullName\": \"Rita R\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/recruiters/{{recruiterId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"recruiterId\": \"r1\",\n  \"active\": true\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "My recruiter profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/recruiters/me"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/recruiters/me"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"recruiter\": {\n    \"recruiterId\": \"r1\",\n    \"email\": \"recruiter@x.local\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "My assigned drives",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/recruiters/me/drives?limit=20"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/recruiters/me/drives?limit=20"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"driveId\": \"d1\",\n      \"title\": \"SDE Intern\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Drives",
+      "item": [
+        {
+          "name": "List drives",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives?status=PUBLISHED&limit=20&q=intern"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/drives?status=PUBLISHED&limit=20&q=intern"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"driveId\": \"d1\",\n      \"title\": \"SDE Intern\",\n      \"status\": \"PUBLISHED\",\n      \"applicationCount\": 10,\n      \"isEligible\": true,\n      \"hasApplied\": false\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Create drive (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyId\": \"{{companyId}}\",\n  \"title\": \"SDE Intern\",\n  \"description\": \"Build products\",\n  \"applicationDeadline\": \"2026-12-30T00:00:00.000Z\",\n  \"eligibility\": {\n    \"minCgpa\": 7,\n    \"allowedDepartments\": [\n      \"CSE\",\n      \"IT\"\n    ],\n    \"allowedGraduationYears\": [\n      2026,\n      2027\n    ],\n    \"requireResume\": false\n  }\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/drives"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"status\": \"DRAFT\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Get drive",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/drives/{{driveId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"title\": \"SDE Intern\",\n  \"status\": \"PUBLISHED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update drive (TPO)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"SDE Intern 2026\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/drives/{{driveId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"title\": \"SDE Intern 2026\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Delete drive (TPO, archive)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/drives/{{driveId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"status\": \"ARCHIVED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Publish drive (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/publish"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/drives/{{driveId}}/publish"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"status\": \"PUBLISHED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Close drive (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/close"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/drives/{{driveId}}/close"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"status\": \"CLOSED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Archive drive (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/archive"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/drives/{{driveId}}/archive"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"status\": \"ARCHIVED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Assign recruiter (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/assign-recruiter",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recruiterId\": \"{{recruiterId}}\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/drives/{{driveId}}/assign-recruiter"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"driveId\": \"d1\",\n  \"recruiter\": {\n    \"recruiterId\": \"r1\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Eligibility check (Student)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/eligibility-check"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/drives/{{driveId}}/eligibility-check"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"eligible\": true,\n  \"reasons\": []\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "item": [
+        {
+          "name": "Apply to drive (Student)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "unique-key-0001"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/applications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coverNote\": \"I am a great fit\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/drives/{{driveId}}/applications"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"applicationId\": \"a1\",\n  \"status\": \"APPLIED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Drive applications (TPO/Recruiter)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/drives/{{driveId}}/applications?limit=20&status=APPLIED&minCgpa=7"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/drives/{{driveId}}/applications?limit=20&status=APPLIED&minCgpa=7"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"applicationId\": \"a1\",\n      \"studentName\": \"Sam\",\n      \"status\": \"APPLIED\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "My applications (Student)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/applications?limit=15&status=APPLIED"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/students/me/applications?limit=15&status=APPLIED"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"applicationId\": \"a1\",\n      \"status\": \"APPLIED\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Get application",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/applications/{{applicationId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"applicationId\": \"a1\",\n  \"status\": \"SHORTLISTED\",\n  \"allowedNextStatuses\": [\n    \"INTERVIEW_SCHEDULED\",\n    \"REJECTED\"\n  ],\n  \"timeline\": []\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SHORTLISTED\",\n  \"note\": \"ok\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/status"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"applicationId\": \"a1\",\n  \"status\": \"SHORTLISTED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Reviewing\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/review"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"UNDER_REVIEW\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Shortlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/shortlist",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"ok\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/shortlist"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"SHORTLISTED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/reject",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"not a fit\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/reject"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"REJECTED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Select",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/select",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"selected\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/select"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"SELECTED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Interviews",
+      "item": [
+        {
+          "name": "Schedule interview",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/interviews",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roundType\": \"Technical\",\n  \"scheduledAt\": \"2026-12-20T10:00:00.000Z\",\n  \"meetingLink\": \"https://meet.example.com/x\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/interviews"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"roundId\": \"r1\",\n  \"status\": \"SCHEDULED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "List interviews (application)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/interviews"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/interviews"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"roundId\": \"r1\",\n      \"roundType\": \"Technical\",\n      \"status\": \"SCHEDULED\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "My interviews (Student)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/interviews"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/students/me/interviews"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": []\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update interview",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/interviews/{{roundId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"rating\": 4,\n  \"feedbackNotes\": \"Strong\",\n  \"outcome\": \"SELECTED\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/interviews/{{roundId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"roundId\": \"r1\",\n  \"status\": \"COMPLETED\",\n  \"rating\": 4\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Offers",
+      "item": [
+        {
+          "name": "Issue offer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/applications/{{applicationId}}/offer",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"SDE Intern\",\n  \"ctc\": \"12 LPA\",\n  \"currency\": \"INR\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/applications/{{applicationId}}/offer"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"offerId\": \"o1\",\n  \"status\": \"ISSUED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "My offers (Student)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/students/me/offers"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/students/me/offers"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"offerId\": \"o1\",\n      \"status\": \"ISSUED\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Get offer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/offers/{{offerId}}"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/offers/{{offerId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"offerId\": \"o1\",\n  \"status\": \"ISSUED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update offer status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/offers/{{offerId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACCEPTED\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/offers/{{offerId}}/status"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"offerId\": \"o1\",\n  \"status\": \"ACCEPTED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Offer letter upload-url",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/offers/{{offerId}}/upload-url",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"offer.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 1000\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/offers/{{offerId}}/upload-url"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"fileId\": \"f1\",\n  \"uploadUrl\": \"https://...presigned...\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Offer letter complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/offers/{{offerId}}/complete",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{fileId}}\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/offers/{{offerId}}/complete"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"offerId\": \"o1\",\n  \"offerFileId\": \"f1\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Offer letter download-url",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/offers/{{offerId}}/download-url"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/offers/{{offerId}}/download-url"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"downloadUrl\": \"https://...presigned...\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "List notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications?limit=20"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/notifications?limit=20"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"notificationId\": \"n1\",\n      \"type\": \"APPLICATION_SHORTLISTED\",\n      \"read\": false\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Unread count",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/unread-count"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/notifications/unread-count"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"unreadCount\": 3\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Mark read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"markedRead\": true\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Mark all read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/read-all"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/notifications/read-all"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"markedRead\": 3\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin (TPO)",
+      "item": [
+        {
+          "name": "Analytics overview",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/analytics/overview"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/admin/analytics/overview"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"totals\": {\n    \"students\": 201,\n    \"applications\": 1020,\n    \"offers\": 102,\n    \"publishedDrives\": 7,\n    \"selectedStudents\": 101,\n    \"placedStudents\": 51,\n    \"placementRate\": 25\n  },\n  \"applicationsByStatus\": [],\n  \"dailyApplications\": [],\n  \"monthlyApplications\": [],\n  \"upcomingInterviews\": []\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Audit events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/audit-events?limit=50"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/admin/audit-events?limit=50"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"auditId\": \"a1\",\n      \"action\": \"APPLICATION_STATUS_CHANGED\",\n      \"entityType\": \"Application\",\n      \"actorRole\": \"RECRUITER\",\n      \"occurredAt\": \"2026-12-06T00:00:00.000Z\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/users?role=STUDENT"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/admin/users?role=STUDENT"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"userId\": \"u1\",\n      \"email\": \"s@x.local\",\n      \"role\": \"STUDENT\",\n      \"status\": \"ACTIVE\"\n    }\n  ]\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Update user role/status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/users/{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"RECRUITER\",\n  \"status\": \"ACTIVE\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/admin/users/{{userId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"userId\": \"u1\",\n  \"role\": \"RECRUITER\",\n  \"status\": \"ACTIVE\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "All payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/payments?status=CAPTURED"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/admin/payments?status=CAPTURED"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": []\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payments (Razorpay test mode)",
+      "item": [
+        {
+          "name": "Create order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"WORKSHOP_FEE\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/payments/orders"
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"paymentId\": \"p1\",\n  \"razorpayOrderId\": \"order_x\",\n  \"amountMinor\": 49900,\n  \"currency\": \"INR\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Verify payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/verify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentId\": \"p1\",\n  \"razorpayOrderId\": \"order_x\",\n  \"razorpayPaymentId\": \"pay_x\",\n  \"razorpaySignature\": \"sig\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/payments/verify"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"CAPTURED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Report failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/{{paymentId}}/failure",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"user cancelled\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/payments/{{paymentId}}/failure"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"FAILED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "My payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/me"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/payments/me"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": []\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Get payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/{{paymentId}}"
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "GET",
+                "url": "{{baseUrl}}/payments/{{paymentId}}"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"paymentId\": \"p1\",\n  \"status\": \"CAPTURED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Refund (TPO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/{{paymentId}}/refund",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"duplicate\",\n  \"amountMinor\": 49900\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/payments/{{paymentId}}/refund"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"PROCESSED\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "Webhook (HMAC-signed, no JWT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-razorpay-signature",
+                "value": "<hmac-sha256>"
+              },
+              {
+                "key": "x-razorpay-event-id",
+                "value": "evt_1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/payments/webhook",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_x\",\n        \"order_id\": \"order_x\",\n        \"amount\": 49900\n      }\n    }\n  }\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Sample response",
+              "originalRequest": {
+                "method": "POST",
+                "url": "{{baseUrl}}/payments/webhook"
+              },
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"processed\": true\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

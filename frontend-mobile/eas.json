@@ -1,4 +1,3 @@
-
 {
   "cli": {
     "version": ">= 28.1.1",
@@ -13,6 +12,12 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev/v1",
+        "EXPO_PUBLIC_COGNITO_REGION": "ap-southeast-2",
+        "EXPO_PUBLIC_COGNITO_USER_POOL_ID": "ap-southeast-2_zw9E6Z13B",
+        "EXPO_PUBLIC_COGNITO_CLIENT_ID": "1ojrtiqjd91e4ge4iv6mj8vf8d"
       }
     },
     "production": {
@@ -23,4 +28,3 @@
     "production": {}
   }
 }
-
