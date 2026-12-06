@@ -335,6 +335,8 @@ export interface TpoAnalytics {
   applicationsByDepartment: AnalyticsCount[];
   topCompanies: Array<{ companyId: string; companyName: string; applications: number; offers: number }>;
   monthlyApplications: Array<{ month: string; applications: number; offers: number }>;
+  /** Application volume per calendar day (UTC), oldest first. */
+  dailyApplications: Array<{ date: string; applications: number }>;
   upcomingInterviews: InterviewView[];
 }
 

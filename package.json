@@ -13,6 +13,7 @@
     "build:web": "pnpm --filter frontend-web build",
     "build:mobile": "pnpm --filter frontend-mobile build",
     "build:backend": "pnpm --filter backend build",
+    "pretest": "pnpm --filter @campusflow/contracts build",
     "lint": "pnpm -r --if-present lint",
     "format": "prettier --check .",
     "format:write": "prettier --write .",

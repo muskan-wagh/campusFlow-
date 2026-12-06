@@ -3,6 +3,9 @@ import {
   ApplicationStatus,
   UserRole,
   applicationUniquenessLockKey,
+  applicationByStudentGsi1,
+  applicationByStatusGsi2,
+  applicationLookupKey,
 } from "@campusflow/contracts";
 import type { RequestUser } from "../auth/context";
 import type { CoreServices } from "../services/core-services";
@@ -327,6 +330,10 @@ export async function seedDemoData(services: CoreServices): Promise<SeedSummary>
     }
   }
 
+  // Spread appliedAt across the last 30 days for realistic time-series charts,
+  // rewriting the ordered GSI keys accordingly. (Seed-only, real records.)
+  await spreadAppliedAt(services);
+
   // -------------------------------------------------------------------------
   // 5. Counts for the summary (all read from persisted records)
   // -------------------------------------------------------------------------
@@ -449,5 +456,40 @@ async function advanceApplication(
     if (offerToAccept) {
       await placement.updateOfferStatus(student, offerToAccept.offerId, { status: "ACCEPTED" }, "seed-offer-accept").catch(() => undefined);
     }
+  }
+}
+
+async function spreadAppliedAt(services: CoreServices): Promise<void> {
+  const { store, placement } = services;
+  const tpo = demoUser(DEMO_EMAILS.tpo, UserRole.TPO, "Dr. Anita Placement Officer");
+  const drives = (await placement.listDrives(tpo, { limit: 100 }, { limit: "100" })).items;
+  let counter = 0;
+  for (const drive of drives) {
+    let cursor: string | undefined;
+    do {
+      const page = await store.query<{ PK: string; SK: string; applicationId: string; studentId: string; status: string; appliedAt: string; GSI1SK?: string; GSI2SK?: string }>(
+        `DRIVE#${drive.driveId}`, "APP#", { limit: 100, cursor },
+      );
+      for (const app of page.items) {
+        // Deterministic spread across the last 30 days based on a stable counter.
+        const dayOffset = counter % 30;
+        const base = Date.now() - dayOffset * 86_400_000;
+        const time = base - (counter % 8) * 3_600_000;
+        const appliedAt = new Date(time).toISOString();
+        counter += 1;
+        const updated = {
+          ...app,
+          appliedAt,
+          ...applicationByStudentGsi1(app.studentId, appliedAt, app.applicationId),
+          ...applicationByStatusGsi2(app.status, appliedAt, app.applicationId),
+        };
+        await store.put(updated as unknown as { PK: string; SK: string });
+        // Update the lookup copy's appliedAt too.
+        const lookupKey = applicationLookupKey(app.applicationId);
+        const lookup = await store.get<Record<string, unknown>>(lookupKey.PK, lookupKey.SK);
+        if (lookup) await store.put({ ...lookup, appliedAt } as unknown as { PK: string; SK: string });
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
   }
 }
