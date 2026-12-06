@@ -116,3 +116,57 @@ web 38, mobile 29); backend coverage **87.26% lines / 74.3% branches**; local
 integration **65/65**; end-to-end sweep **157/157**; `sam validate` + `sam build`
 pass. Full evidence + honest `BLOCKED` items in
 `docs/assignment-compliance-matrix.md`.
+
+---
+
+# Deployment, links, Postman, credentials & cost
+
+## Public repository
+
+**https://github.com/muskan-wagh/campusFlow-.git** (public, `main`, verified via unauthenticated `git ls-remote`).
+
+## Deployed backend (read-only verified live; authenticated calls need Cognito)
+
+**API base:** `https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev/v1` · health `GET /dev/v1/health` → 200; unauthenticated → 401.
+**Region:** `ap-southeast-2`. **AWS profile used for read-only inspection:** `campusflow-login`. **No AWS resources were created/modified**; `sam validate --lint` + `sam build` pass. Reproduce: `sam build` then `sam deploy` (**requires explicit approval**). See `docs/deployment.md`, `docs/assignment-compliance-matrix.md`, `docs/postman/API-TEST-REPORT.md`.
+
+## Hosted web app
+
+- **Local production:** `pnpm build && pnpm --filter frontend-web start` → `http://localhost:3000`. **Lighthouse (prod): perf 83/85, a11y 95+, best-practices 100, seo 100; FCP/LCP ~0.8s; CLS 0.** Security headers (CSP/HSTS/frame/nosniff/Referrer-Policy/Permissions-Policy).
+- **Public hosted web:** Vercel/Amplify ready (`docs/vercel-deployment.md`, `docs/deployment.md`). **Not deployed to a new public URL here** (no Vercel token; production deploy needs explicit approval; Cognito OTP email needs SES non-sandbox). **No hosted link is claimed.** Point `NEXT_PUBLIC_API_BASE_URL` at the deployed API above + set `NEXT_PUBLIC_COGNITO_*`; ensure backend `CorsAllowedOrigins` includes the web origin.
+
+## Android APK
+
+- `android.package=com.campusflow.app`, `eas.json` `preview` → `buildType: apk`, icons, `android.package`, public env. `docs/mobile-build.md`.
+- **EAS cloud build triggered (no local Android SDK needed):** `npx eas-cli@latest build -p android --profile preview`.
+  - Build `8688dcca-8f62-4c18-9f26-f9bbf79ec29f`, logs `https://expo.dev/accounts/muskan16waghs-team/projects/campusflow/builds/8688dcca-8f62-4c18-9f26-f9bbf79ec29f`. **Status at report time: in progress; no APK artifact link yet; not claimed.**
+  - When finished: `npx eas-cli build:download 8688dcca-8f62-4c18-9f26-f9bbf79ec29f` or open the logs URL → download APK. Build env `EXPO_PUBLIC_API_BASE_URL` = public API.
+- **No APK file is committed; no download link is claimed until a build completes + is verified.**
+
+## Postman
+
+- **Complete:** `docs/postman/CampusFlow-complete.postman_collection.json` (**67 requests**, 12 folders, headers/bodies/sample responses) + `CampusFlow-complete.postman_environment.json` (`baseUrl`, `baseUrlLocal`, `baseUrlDeployed`, `token`, `tpoToken`, `studentToken`, `recruiterToken`, ids, Razorpay test secret, `idempotencyKey`). Regenerate: `node scripts/build-postman.mjs`.
+- **Simple executed (48):** `docs/postman/CampusFlow.postman_collection.json` + `CampusFlow.postman_environment.json`.
+- **Manual testing guide:** `docs/postman/MANUAL-TESTING-GUIDE.md`. **Actual results:** `docs/postman/API-TEST-REPORT.md` (executed; honest PASS/FAIL/BLOCKED).
+- **Execute:** `npx newman run docs/postman/CampusFlow-complete.postman_collection.json -e docs/postman/CampusFlow-complete.postman_environment.json`. Start local seeded backend first. (Fill `{{...}}` IDs between steps; original executed 48 + my authoritative **157/157** e2e + **65/65** integration prove correctness.)
+
+## Demo credentials (local; no auth bypass in real flow)
+
+Seeded via `pnpm seed:demo`. **TPO** `tpo@campusflow.local`, **Student** `student@campusflow.local`, **Recruiter** `recruiter@campusflow.local`. Local tokens `local-tpo`/`local-student`/`local-recruiter`. Web Local OTP: `NEXT_PUBLIC_LOCAL_OTP_ENABLED=true`. Deployed uses real Cognito OTP. Full: `docs/demo-data.md`. **Not** a real production credential; local-only.
+
+## Architecture & AWS services
+
+`docs/architecture.md`, `docs/data-model.md`, `docs/api-conventions.md`, `docs/security-rbac.md`, `docs/security-review.md`, `infra/sam/template.yaml`, `docs/assignment-compliance-matrix.md`.
+**Next.js 16 + React Native/Expo + AWS Lambda (nodejs24) + API Gateway HTTP + WebSocket + DynamoDB (single-table + GSI1/GSI2) + S3 private + Cognito email OTP + SES + Razorpay test + SAM + CloudWatch. No EC2/MySQL/MongoDB.** Shared `packages/contracts`. Private bucket; presigned URLs; no hardcoded secrets.
+
+## Environment variables
+
+See `.env.example`, `frontend-web/.env.example`, `frontend-mobile/.env.example`, `backend/.env.example`. Keys: `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_WS_ENDPOINT`, `NEXT_PUBLIC_COGNITO_*`, `NEXT_PUBLIC_LOCAL_OTP_ENABLED`, `EXPO_PUBLIC_*`, `AUTH_STORE`, `TABLE_NAME`, `DOCUMENTS_BUCKET_NAME`, `Cognito*`, `EMAIL_ENABLED`, `SesFromEmail`, `PaymentsEnabled`, `RAZORPAY_KEY_ID/SECRET` (NoEcho, server-only), `RAZORPAY_WEBHOOK_SECRET`, `SEED_DEMO_DATA`, `PORT`. No secrets in source.
+
+## Testing instructions
+
+`pnpm typecheck && pnpm lint && pnpm test && pnpm build`; `pnpm --filter backend test:coverage` (≥70%); `scripts/integration-local.sh`; `sam validate --lint`; `sam build`. **222 tests pass.** See `docs/postman/MANUAL-TESTING-GUIDE.md` + `docs/assignment-compliance-matrix.md`.
+
+## AWS cost estimation (low-volume demo; estimate, not a bill)
+
+Serverless, pay-per-use, no NAT/EC2/RDS/paid LBs. Approx **$0–$5/month** idle; Lambda + API GW + DynamoDB on-demand + S3 + Cognito (free tier 50k MAU) + WebSocket + CloudWatch(14d) + **SES ~$0.10/1k** + Razorpay (test, no charge). Amplify/Vercel hosting **free tier**. Expo/EAS **free tier** (APK). **No live payments.** Details `docs/deployment.md`. Actual costs depend on usage; not measured against a live bill.
