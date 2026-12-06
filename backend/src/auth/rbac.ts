@@ -5,11 +5,23 @@ import type { RequestAuthContext, RequestUser } from "./context";
 const KNOWN_ROLE_GROUPS = new Set<string>(Object.values(UserRole));
 
 export function mapGroupsToRole(groups: string[]): UserRoleType {
-  const roles = groups.filter((g): g is UserRoleType => KNOWN_ROLE_GROUPS.has(g));
+  return roleFromGroups(groups) ?? UserRole.STUDENT;
+}
+
+/**
+ * Resolve a trusted role from Cognito group claims. Returns `null` when the
+ * token carries no recognised role group, so callers can fall back to the
+ * administratively-provisioned role stored in DynamoDB. This keeps
+ * admin-provisioned TPO/Recruiter accounts working before their Cognito group
+ * is assigned, without ever accepting a role supplied by the user themselves.
+ */
+export function roleFromGroups(groups: string[] | undefined): UserRoleType | null {
+  const roles = (groups ?? []).filter((g): g is UserRoleType => KNOWN_ROLE_GROUPS.has(g));
   if (roles.includes(UserRole.TPO)) return UserRole.TPO;
   if (roles.includes(UserRole.RECRUITER)) return UserRole.RECRUITER;
-  // Default for public self-signup is STUDENT.
-  return UserRole.STUDENT;
+  // STUDENT is the default, not an elevated grant: never let it downgrade an
+  // administratively-provisioned TPO/RECRUITER account.
+  return null;
 }
 
 export function requireAuth(context: RequestAuthContext | null | undefined): RequestAuthContext {

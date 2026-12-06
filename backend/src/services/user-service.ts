@@ -1,27 +1,37 @@
-import type { MeResponse, UpdateMeRequest } from "@campusflow/contracts";
-import { badRequest } from "../lib/errors";
-import { mapGroupsToRole } from "../auth/rbac";
-import type { AuthenticatedIdentity, RequestAuthContext } from "../auth/context";
+import { UserRole, type MeResponse, type UpdateMeRequest } from "@campusflow/contracts";
+import { badRequest, forbidden, notFound } from "../lib/errors";
+import { requireRole, roleFromGroups } from "../auth/rbac";
+import type { AuthenticatedIdentity, RequestAuthContext, RequestUser } from "../auth/context";
 import type { UserRepository } from "../repositories/user-repository";
+import type { AuditService } from "./audit";
+
+export interface AdminUserPatch {
+  role?: UserRole;
+  status?: "ACTIVE" | "INACTIVE";
+}
 
 export class UserService {
-  constructor(private readonly users: UserRepository) {}
+  constructor(
+    private readonly users: UserRepository,
+    private readonly audit?: AuditService,
+  ) {}
 
   async authenticateAndProvision(identity: AuthenticatedIdentity): Promise<RequestAuthContext> {
-    const role = mapGroupsToRole(identity.groups);
+    // Only privileged Cognito groups can grant a role. When the token carries
+    // no privileged group, the administratively-provisioned DynamoDB role is
+    // authoritative. Roles are never taken from client-controlled payloads.
+    const groupRole = roleFromGroups(identity.groups);
     const email = identity.email ?? `${identity.sub}@unknown.local`;
     const user = await this.users.createUserIfMissing({
       cognitoSub: identity.sub,
       email,
-      role,
+      role: groupRole ?? UserRole.STUDENT,
       name: typeof identity.rawClaims["name"] === "string" ? (identity.rawClaims["name"] as string) : undefined,
     });
 
-    // If Cognito groups changed later (e.g. TPO assigned), reflect trusted role.
-    // We do not allow self-service role changes; this is only from token groups.
-    // For now we keep DB role as source of truth when it is more privileged than default.
-    // (TPO/RECRUITER provisioning happens via admin flow; group claim is trusted.)
-    const effectiveRole = role;
+    // A privileged group claim is authoritative and reflects later promotions.
+    // A STUDENT/empty group never downgrades a DB-provisioned privileged role.
+    const effectiveRole = groupRole ?? user.role;
     const resolvedUser = user.role === effectiveRole ? user : { ...user, role: effectiveRole };
 
     return { identity, user: resolvedUser };
@@ -78,5 +88,57 @@ export class UserService {
     });
 
     return this.getMe({ ...context, user: updated });
+  }
+
+  /** TPO-only administrative role/status change with an append-only audit record. */
+  async adminUpdateUser(
+    actor: RequestUser,
+    userId: string,
+    patch: AdminUserPatch,
+    requestId: string,
+  ): Promise<{
+    userId: string;
+    email: string;
+    role: UserRole;
+    status: "ACTIVE" | "INACTIVE";
+    name?: string;
+    createdAt: string;
+    updatedAt: string;
+  }> {
+    requireRole(actor, [UserRole.TPO]);
+    if (patch.role !== undefined && !Object.values(UserRole).includes(patch.role)) {
+      throw badRequest("role is invalid");
+    }
+    if (patch.status !== undefined && patch.status !== "ACTIVE" && patch.status !== "INACTIVE") {
+      throw badRequest("status must be ACTIVE or INACTIVE");
+    }
+    if (patch.role === undefined && patch.status === undefined) {
+      throw badRequest("At least one of role or status is required");
+    }
+    // Prevent a TPO from locking themselves out or escalating via self-edit.
+    if (actor.userId === userId && patch.role !== undefined && patch.role !== actor.role) {
+      throw forbidden("You cannot change your own role");
+    }
+    const before = await this.users.getById(userId);
+    if (!before) throw notFound("User not found");
+    const updated = await this.users.updateUserAdmin(userId, patch);
+    await this.audit?.record({
+      entityType: "User",
+      entityId: userId,
+      action: "USER_ADMIN_UPDATED",
+      actor: { userId: actor.userId, role: actor.role },
+      requestId,
+      before: { role: before.role, status: before.status },
+      after: { role: updated.role, status: updated.status },
+    });
+    return {
+      userId: updated.userId,
+      email: updated.email,
+      role: updated.role,
+      status: updated.status,
+      name: updated.name,
+      createdAt: updated.createdAt,
+      updatedAt: updated.updatedAt,
+    };
   }
 }

@@ -366,6 +366,26 @@ export class PlacementService {
     return this.toCompanyView(updated);
   }
 
+  /** Soft delete. Companies with non-archived drives cannot be removed. */
+  async deleteCompany(actor: RequestUser, companyId: string, requestId: string): Promise<CompanyView> {
+    this.requireRole(actor, UserRole.TPO);
+    const existing = await this.deps.store.get<CompanyItem>(companyProfileKey(companyId).PK, "PROFILE");
+    if (!existing) throw new AppError(404, "NOT_FOUND", "Company not found");
+    const drives = await queryAll<DriveItem>((opts) =>
+      this.deps.store.queryGsi2<DriveItem>("DRIVES", "CREATED#", opts));
+    if (drives.some((d) => d.companyId === companyId && d.status !== "ARCHIVED")) {
+      throw conflict("Archive this company's drives before deleting it");
+    }
+    const updated: CompanyItem = { ...existing, active: false, updatedAt: nowIso() };
+    await this.deps.store.put(updated as unknown as { PK: string; SK: string });
+    await this.deps.audit.record({
+      entityType: "Company", entityId: companyId, action: "COMPANY_DELETED",
+      actor: { userId: actor.userId, role: actor.role }, requestId,
+      before: { active: existing.active }, after: { active: false },
+    });
+    return this.toCompanyView(updated);
+  }
+
   // -------------------------------------------------------------------------
   // Recruiters
   // -------------------------------------------------------------------------

@@ -98,7 +98,7 @@ function requestBody<T>(event: ApiGatewayHttpEvent): T {
 async function authenticate(event: ApiGatewayHttpEvent): Promise<{ ctx: RequestAuthContext; svc: CoreServices }> {
   const svc = services();
   const identity = await verifier().verifyAuthorizationHeader(getHeader(event, "authorization"));
-  const ctx = await new UserService(svc.users).authenticateAndProvision(identity);
+  const ctx = await new UserService(svc.users, svc.audit).authenticateAndProvision(identity);
   requireActiveUser(ctx.user);
   await svc.placement.linkRecruiterUser(ctx.user);
   return { ctx, svc };
@@ -140,6 +140,9 @@ async function route(event: ApiGatewayHttpEvent, request: RequestContext): Promi
   if (match && m === "PATCH") {
     const body = requestBody<UpdateCompanyRequest>(event);
     return jsonResponse(200, await svc.placement.updateCompany(ctx.user, decodeURIComponent(match[1]), body, request.requestId), request.requestId);
+  }
+  if (match && m === "DELETE") {
+    return jsonResponse(200, await svc.placement.deleteCompany(ctx.user, decodeURIComponent(match[1]), request.requestId), request.requestId);
   }
 
   // ---------------- Recruiters ----------------
@@ -225,6 +228,10 @@ async function route(event: ApiGatewayHttpEvent, request: RequestContext): Promi
   if (match && (m === "PUT" || m === "PATCH")) {
     const body = requestBody<UpdateDriveRequest>(event);
     return jsonResponse(200, await svc.placement.updateDrive(ctx.user, decodeURIComponent(match[1]), body, request.requestId), request.requestId);
+  }
+  if (match && m === "DELETE") {
+    // Drive deletion is an archive: applications and audit history are kept.
+    return jsonResponse(200, await svc.placement.archiveDrive(ctx.user, decodeURIComponent(match[1]), request.requestId), request.requestId);
   }
 
   // ---------------- Applications ----------------
@@ -395,6 +402,18 @@ async function route(event: ApiGatewayHttpEvent, request: RequestContext): Promi
         updatedAt: u.updatedAt,
       })),
     }, request.requestId);
+  }
+  match = routeMatch(path, /^\/v1\/admin\/users\/([^/]+)$/);
+  if (match && m === "PATCH") {
+    if (ctx.user.role !== UserRole.TPO) throw forbidden();
+    const body = asObject(requestBody<Record<string, unknown>>(event));
+    const patch: { role?: UserRole; status?: "ACTIVE" | "INACTIVE" } = {};
+    if (body.role !== undefined) patch.role = body.role as UserRole;
+    if (body.status !== undefined) patch.status = body.status as "ACTIVE" | "INACTIVE";
+    const updated = await new UserService(svc.users, svc.audit).adminUpdateUser(
+      ctx.user, decodeURIComponent(match[1]), patch, request.requestId,
+    );
+    return jsonResponse(200, updated, request.requestId);
   }
 
   throw new AppError(404, "NOT_FOUND", "Not found");

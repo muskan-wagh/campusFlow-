@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractBearerToken } from "./jwt";
-import { mapGroupsToRole, requireDriveAssignment, requireOwnership, requireRole } from "./rbac";
+import { mapGroupsToRole, requireDriveAssignment, requireOwnership, requireRole, roleFromGroups } from "./rbac";
 import { UserRole } from "@campusflow/contracts";
 import type { RequestUser } from "./context";
 
@@ -37,6 +37,21 @@ describe("mapGroupsToRole", () => {
 
   it("ignores unknown groups", () => {
     expect(mapGroupsToRole(["ADMIN", "foo"])).toBe(UserRole.STUDENT);
+  });
+});
+
+describe("roleFromGroups", () => {
+  it("returns null when no privileged group is present", () => {
+    expect(roleFromGroups([])).toBeNull();
+    expect(roleFromGroups(["STUDENT"])).toBeNull();
+    expect(roleFromGroups(["CUSTOM"])).toBeNull();
+    expect(roleFromGroups(undefined)).toBeNull();
+  });
+
+  it("honours privileged group claims", () => {
+    expect(roleFromGroups(["TPO"])).toBe(UserRole.TPO);
+    expect(roleFromGroups(["RECRUITER", "STUDENT"])).toBe(UserRole.RECRUITER);
+    expect(roleFromGroups(["RECRUITER", "TPO"])).toBe(UserRole.TPO);
   });
 });
 

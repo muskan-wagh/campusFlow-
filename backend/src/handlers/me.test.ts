@@ -4,6 +4,7 @@ import { InMemoryUserRepository } from "../repositories/user-repository";
 import { UserService } from "../services/user-service";
 import type { JwtVerifier } from "../auth/jwt";
 import type { AuthenticatedIdentity } from "../auth/context";
+import { UserRole } from "@campusflow/contracts";
 
 function makeEvent(method: string, headers: Record<string, string> = {}, body?: unknown) {
   return {
@@ -61,6 +62,27 @@ describe("meHandler", () => {
     expect(body.user.role).toBe("STUDENT");
     expect(body.studentProfile.profileExists).toBe(true);
     expect(body.studentProfile.completionPercentage).toBe(0);
+  });
+
+  it("keeps an admin-provisioned TPO role when the token has no privileged group", async () => {
+    const repo = new InMemoryUserRepository();
+    await repo.createUserIfMissing({ cognitoSub: identity.sub!, email: identity.email!, role: UserRole.TPO });
+    _setAuthHandlerState({ service: new UserService(repo), verifier: new FakeVerifier(identity) });
+
+    const res = await meHandler(makeEvent("GET", { authorization: "Bearer test" }), ctx);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).user.role).toBe("TPO");
+  });
+
+  it("lets a privileged Cognito group promote an existing student", async () => {
+    const repo = new InMemoryUserRepository();
+    await repo.createUserIfMissing({ cognitoSub: identity.sub!, email: identity.email!, role: UserRole.STUDENT });
+    const promoted = { ...identity, groups: ["RECRUITER"] };
+    _setAuthHandlerState({ service: new UserService(repo), verifier: new FakeVerifier(promoted) });
+
+    const res = await meHandler(makeEvent("GET", { authorization: "Bearer test" }), ctx);
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).user.role).toBe("RECRUITER");
   });
 
   it("does not duplicate user on repeat calls (same cognito sub)", async () => {

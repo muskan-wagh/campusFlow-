@@ -301,4 +301,50 @@ describe("core API", () => {
     expect(bad.status).toBe(400);
     expect(bad.body.error.code).toBe("INVALID_WEBHOOK_SIGNATURE");
   });
+
+  it("allows only TPO to change user roles/status and records an audit event", async () => {
+    const h = await setupRecruiterStudent();
+    const denied = await call("local-student", "PATCH", `/v1/admin/users/${h.student.userId}`, { role: "TPO" });
+    expect(denied.status).toBe(403);
+
+    const invalid = await call("local-tpo", "PATCH", `/v1/admin/users/${h.student.userId}`, { role: "HACKER" });
+    expect(invalid.status).toBe(400);
+
+    const self = await call("local-tpo", "PATCH", `/v1/admin/users/${h.tpo.userId}`, { role: UserRole.STUDENT });
+    expect(self.status).toBe(403);
+
+    const promoted = await call("local-tpo", "PATCH", `/v1/admin/users/${h.student.userId}`, { role: "RECRUITER" });
+    expect(promoted.status).toBe(200);
+    expect(promoted.body.role).toBe("RECRUITER");
+
+    const users = await call("local-tpo", "GET", "/v1/admin/users?role=RECRUITER");
+    expect(users.status).toBe(200);
+    expect(users.body.items.some((u: any) => u.userId === h.student.userId)).toBe(true);
+
+    const audit = await call("local-tpo", "GET", "/v1/admin/audit-events?limit=100");
+    expect(audit.status).toBe(200);
+    expect(audit.body.items.some((e: any) => e.action === "USER_ADMIN_UPDATED" && e.entityId === h.student.userId)).toBe(true);
+
+    const missing = await call("local-tpo", "PATCH", "/v1/admin/users/nope", { status: "INACTIVE" });
+    expect(missing.status).toBe(404);
+  });
+
+  it("supports DELETE for company soft-delete and drive archive with RBAC", async () => {
+    const h = await setupRecruiterStudent();
+    const studentDelete = await call("local-student", "DELETE", `/v1/companies/${h.companyId}`);
+    expect(studentDelete.status).toBe(403);
+
+    const withDrives = await call("local-tpo", "DELETE", `/v1/companies/${h.companyId}`);
+    expect(withDrives.status).toBe(409);
+
+    const empty = await call("local-tpo", "POST", "/v1/companies", { name: "Empty Corp" });
+    expect(empty.status).toBe(201);
+    const deleted = await call("local-tpo", "DELETE", `/v1/companies/${empty.body.companyId}`);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.active).toBe(false);
+
+    const driveDeleted = await call("local-tpo", "DELETE", `/v1/drives/${h.driveId}`);
+    expect(driveDeleted.status).toBe(200);
+    expect(driveDeleted.body.status).toBe("ARCHIVED");
+  });
 });

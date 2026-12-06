@@ -36,6 +36,11 @@ export interface UserRepository {
   createUserIfMissing(input: CreateUserInput): Promise<UserRecord>;
   getStudentProfile(userId: string): Promise<StudentProfileRecord | null>;
   updateUserBasics(userId: string, patch: { name?: string; phone?: string }): Promise<UserRecord>;
+  /** Admin-only role/status mutation. Never called from user-controlled flows. */
+  updateUserAdmin(
+    userId: string,
+    patch: { role?: UserRole; status?: "ACTIVE" | "INACTIVE" },
+  ): Promise<UserRecord>;
   listUsers(role?: UserRole): Promise<UserRecord[]>;
 }
 
@@ -188,7 +193,9 @@ export class DynamoDbUserRepository implements UserRepository {
       }));
       for (const item of result.Items ?? []) {
         const user = await this.getById(String(item.userId));
-        if (user && (!role || user.role === role)) users.push(user);
+        // Directory entries may be stale after an admin role change; always
+        // trust the canonical user record and de-duplicate by userId.
+        if (user && (!role || user.role === role) && !users.some((u) => u.userId === user.userId)) users.push(user);
       }
       cursor = result.LastEvaluatedKey;
     } while (cursor && users.length < 2000);
@@ -227,6 +234,59 @@ export class DynamoDbUserRepository implements UserRepository {
 
     if (!result.Attributes) {
       throw new Error("User update returned no attributes");
+    }
+    return toUserRecord(result.Attributes as Record<string, unknown>);
+  }
+
+  async updateUserAdmin(
+    userId: string,
+    patch: { role?: UserRole; status?: "ACTIVE" | "INACTIVE" },
+  ): Promise<UserRecord> {
+    const key = userProfileKey(userId);
+    const now = new Date().toISOString();
+    const names: Record<string, string> = { "#updatedAt": "updatedAt" };
+    const values: Record<string, unknown> = { ":updatedAt": now };
+    const sets: string[] = ["#updatedAt = :updatedAt"];
+    if (patch.role !== undefined) {
+      names["#role"] = "role";
+      values[":role"] = patch.role;
+      sets.push("#role = :role");
+    }
+    if (patch.status !== undefined) {
+      names["#status"] = "status";
+      values[":status"] = patch.status;
+      sets.push("#status = :status");
+    }
+    const result = await this.doc.send(new UpdateCommand({
+      TableName: this.tableName,
+      Key: key,
+      UpdateExpression: `SET ${sets.join(", ")}`,
+      ExpressionAttributeNames: names,
+      ExpressionAttributeValues: values,
+      ConditionExpression: "attribute_exists(PK) AND attribute_exists(SK)",
+      ReturnValues: "ALL_NEW",
+    }));
+    if (!result.Attributes) throw new Error("User update returned no attributes");
+
+    // Directory entries are role-scoped; add a new one for a role change. The
+    // old entry is harmless because listUsers re-reads the canonical role.
+    if (patch.role !== undefined) {
+      await this.doc.send(new PutCommand({
+        TableName: this.tableName,
+        Item: {
+          PK: "DIRECTORY#USERS",
+          SK: `USER#${patch.role}#${now}#${userId}`,
+          entityType: "USER_DIRECTORY",
+          userId,
+          role: patch.role,
+          email: String(result.Attributes.email ?? ""),
+          name: String(result.Attributes.name ?? ""),
+          status: patch.status ?? "ACTIVE",
+          createdAt: String(result.Attributes.createdAt ?? now),
+          updatedAt: now,
+        },
+        ConditionExpression: "attribute_not_exists(PK) AND attribute_not_exists(SK)",
+      }));
     }
     return toUserRecord(result.Attributes as Record<string, unknown>);
   }
@@ -308,6 +368,23 @@ export class InMemoryUserRepository implements UserRepository {
       ...existing,
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    this.usersById.set(userId, updated);
+    this.usersBySub.set(updated.cognitoSub, updated);
+    return updated;
+  }
+
+  async updateUserAdmin(
+    userId: string,
+    patch: { role?: UserRole; status?: "ACTIVE" | "INACTIVE" },
+  ): Promise<UserRecord> {
+    const existing = this.usersById.get(userId);
+    if (!existing) throw new Error("User not found");
+    const updated: UserRecord = {
+      ...existing,
+      ...(patch.role !== undefined ? { role: patch.role } : {}),
+      ...(patch.status !== undefined ? { status: patch.status } : {}),
       updatedAt: new Date().toISOString(),
     };
     this.usersById.set(userId, updated);
