@@ -3312,10 +3312,6 @@ a.list-row:hover {
 
 /* ------------------------------ Shell ----------------------------------- */
 
-.app-shell {
-  grid-template-columns: 252px minmax(0, 1fr);
-}
-
 .sidebar {
   height: 100vh;
   padding: 18px 12px 14px;
@@ -3432,7 +3428,6 @@ a.list-row:hover {
 /* Topbar */
 
 .topbar {
-  min-height: 60px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
   backdrop-filter: blur(12px);
@@ -3482,8 +3477,6 @@ a.list-row:hover {
 /* Buttons — solid, restrained */
 
 .btn {
-  min-height: 38px;
-  border-radius: var(--radius);
   font-weight: 600;
 }
 
