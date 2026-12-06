@@ -288,7 +288,7 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 | Folder structure | **PASS** | `/frontend-web`, `/frontend-mobile`, `/backend`, `/infra`, `/tests`, `/packages/contracts` |
 | Reusable components / type safety / error handling / logging / naming | **PASS** | shared `ui.tsx`, contracts, `AppError`, `withHttpLogging`, structured logger; `tsc` strict |
 | Env config | **PASS** | `.env.example`, `loadConfig`, `NoEcho`, no hardcoded secrets |
-| **≥40 meaningful commits** | **PASS** | **41** commits; logical; no fake commits; history preserved (no force-push; pre-existing uncommitted user work not clobbered) |
+| **≥40 meaningful commits** | **PASS** | **49** commits; logical; no fake commits; history preserved (no force-push; pre-existing uncommitted user work not clobbered) |
 
 ---
 
@@ -323,7 +323,7 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 |---|---|---|
 | Hosted web app | **BLOCKED** | Vercel/Amplify ready (`docs/vercel-deployment.md`, `docs/deployment.md`); **deployed backend API read-only verified live** (`/dev/v1/health`); no new hosted URL created; **not claimed** |
 | Android APK | **BLOCKED** | EAS preview profile + `android.package`; `docs/mobile-build.md`; no SDK/EAS auth; **no APK produced; not claimed** |
-| Public GitHub repo | **BLOCKED** | history preserved (**47** commits); no remote push performed; **not claimed** |
+| Public GitHub repo | **BLOCKED** | history preserved (**49** commits); no remote push performed; **not claimed** |
 | 3-minute demo video | **BLOCKED** | script ready |
 | Postman collection | **PASS** | `docs/postman/CampusFlow.postman_collection.json` **48 requests** + env; **+3 added**; (not re-run against live AWS) |
 | Don't invent links / don't claim success without verification | **PASS** | all BLOCKED honestly stated |
@@ -367,6 +367,6 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 - **Lighthouse:** web 83-85, a11y 95+, bp/seo 100; FCP/LCP ~0.8s; CLS 0.
 - **APK build status:** package + profile ready; **BLOCKED (no SDK/EAS auth).**
 - **Deployment status:** IaC valid + builds; **read-only live AWS verified**; authenticated live calls + `sam deploy` **BLOCKED** (no modifications allowed).
-- **Git commits:** **41** (≥40); no fake commits.
+- **Git commits:** **49** (≥40); no fake commits.
 - **Demo data:** 1,020 applications; 201 students; 8 companies; 8 drives; 4 recruiters; all statuses; interviews/offers/notifications/audit; **`pnpm seed:demo`.**
 - **Remaining work:** live AWS verification + deploy; SES sandbox removal; Razorpay live test keys + webhook; real Cognito OTP delivery e2e; Android emulator/EAS APK; demo video; deployed WS live test; server-side token revocation; CSP `unsafe-inline` hardening; mobile offline breadth (only one queued write type); two missing error alarms; **(see "Remaining issue" columns above).**
