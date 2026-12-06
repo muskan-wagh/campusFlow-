@@ -64,7 +64,14 @@ function fullPath(event: ApiGatewayHttpEvent): string {
   return event.requestContext?.http?.path ?? "/";
 }
 function pathOnly(event: ApiGatewayHttpEvent): string {
-  return fullPath(event).split("?")[0];
+  let p = fullPath(event).split("?")[0];
+  // API Gateway HTTP APIs prefix requestContext.http.path with the stage
+  // (e.g. /dev/v1/...). Strip it so route matching works on every deployment.
+  const stage = event.requestContext?.stage;
+  if (stage && stage !== "$default" && (p === `/${stage}` || p.startsWith(`/${stage}/`))) {
+    p = p.slice(`/${stage}`.length) || "/";
+  }
+  return p;
 }
 function getHeader(event: ApiGatewayHttpEvent, name: string): string | undefined {
   const target = name.toLowerCase();

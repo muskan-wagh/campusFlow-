@@ -94,6 +94,19 @@ describe("core API", () => {
   beforeEach(() => { _resetCoreApiState(); });
   afterEach(() => { _resetCoreApiState(); });
 
+  it("matches routes when API Gateway prefixes the stage (e.g. /dev/v1/...)", async () => {
+    const h = await setupRecruiterStudent();
+    // simulate API Gateway HTTP API stage prefix in requestContext.http.path
+    const event: ApiGatewayHttpEvent = {
+      headers: { authorization: "Bearer local-tpo", "content-type": "application/json" },
+      requestContext: { requestId: "req-test", stage: "dev", http: { method: "GET", path: "/dev/v1/admin/analytics/overview" } },
+    };
+    const result = await coreLambda(event);
+    expect(result.statusCode).toBe(200);
+    expect(JSON.parse(result.body).totals.applications).toBe(1);
+    void h;
+  });
+
   it("rejects unauthenticated and unknown requests", async () => {
     await createTestCore();
     const noAuth = await call(undefined, "GET", "/v1/drives");
