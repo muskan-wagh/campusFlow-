@@ -26,6 +26,8 @@ export default function TpoAnalyticsPage() {
   const maxStatus = Math.max(1, ...data.applicationsByStatus.map((entry) => entry.count));
   const maxDepartment = Math.max(1, ...data.applicationsByDepartment.map((entry) => entry.count));
   const maxMonth = Math.max(1, ...data.monthlyApplications.map((entry) => Math.max(entry.applications, entry.offers)));
+  const daily = (data.dailyApplications ?? []).slice(-30);
+  const maxDaily = Math.max(1, ...daily.map((entry) => entry.applications));
 
   return (
     <div className="stack">
@@ -104,6 +106,24 @@ export default function TpoAnalyticsPage() {
                     <div className="month-bar month-bar-offer" style={{ height: `${Math.max(2, (month.offers / maxMonth) * 120)}px` }} title={`${month.offers} offers`} />
                   </div>
                   <span>{month.month.slice(5)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="card card-pad">
+          <SectionHeading title="Daily applications" description="Applications received per day (last 30 days)." />
+          {daily.length === 0 ? (
+            <EmptyState icon="chart" title="No activity yet" description="Daily trends appear once applications start." />
+          ) : (
+            <div className="month-chart" data-testid="daily-chart">
+              {daily.map((day) => (
+                <div key={day.date} className="month-column">
+                  <div className="month-bars">
+                    <div className="month-bar" style={{ height: `${Math.max(4, (day.applications / maxDaily) * 120)}px` }} title={`${day.applications} applications`} />
+                  </div>
+                  <span>{day.date.slice(5)}</span>
                 </div>
               ))}
             </div>

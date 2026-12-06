@@ -596,6 +596,7 @@ export type TpoAnalytics = {
     offers: number;
   }>;
   monthlyApplications: Array<{ month: string; applications: number; offers: number }>;
+  dailyApplications?: Array<{ date: string; applications: number }>;
   upcomingInterviews: InterviewView[];
 };
 
