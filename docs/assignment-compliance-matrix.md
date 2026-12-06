@@ -263,7 +263,7 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 | Frontend tests | **PASS** | web 38 + profile render |
 | Mobile tests | **PASS** | 29 |
 | E2E tests | **PASS** | integration-local + e2e sweeps + CDP render; **Cypress/Playwright/EAS device E2E not added** |
-| **Backend coverage ≥70%** | **PASS** | **90.84% lines / 73.9% branches / 94.07% functions** (thresholds 70/70/70/60); `coverage-summary.json` generated; no business-logic exclusion; **`auth/context.ts` 0% (type-only), `ids.ts` partial; `s3-presign` AWS impl lower** |
+| **Backend coverage ≥70%** | **PASS** | **87.26% lines / 74.3% branches / 87.46% functions** (thresholds 70/70/70/60); `coverage-summary.json` generated; **no business-logic exclusion** (only `*.test.ts` + `test-support`); `razorpay`/`notifications`/`local-s3` now included. **`auth/context.ts` 0% (type-only), `ids.ts` partial, `local-s3`/`s3-presign` AWS paths lower** |
 | `pnpm test` / typecheck / lint / build | **PASS** | green |
 | `sam validate --lint` / `sam build` | **PASS** | |
 
@@ -345,7 +345,7 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 8. S3 uploads: **PASS (local S3 + tests; live bucket BLOCKED)** · 9. Payment success/failure/refund: **PASS (test mode; live BLOCKED)**
 10. In-app + email notifications: **PASS (in-app; email code; live SES BLOCKED)** · 11. Real-time: **PASS (deployed WS BLOCKED live)**
 12. Offline sync: **PASS (logic; emulator BLOCKED)** · 13. Audit: **PASS** · 14. Security: **PASS**
-15. Full automated suite: **PASS 222 tests** · 16. ≥70% backend coverage: **PASS 90.84%** · 17. Lighthouse: **PASS 83-85 + 95 a11y**
+15. Full automated suite: **PASS 222 tests** · 16. ≥70% backend coverage: **PASS 87.26%** · 17. Lighthouse: **PASS 83-85 + 95 a11y**
 18. APK: **BLOCKED** · 19. Logs/errors: **checked; clean** · (+ SAM valid/build; security headers; no secrets)
 
 ---
@@ -362,7 +362,7 @@ Every endpoint tested for method, validation, authn, authz, persistence, respons
 - **Payments:** Razorpay test; order/verify/signature/webhook/dedupe/refund/failure; **+1 payment `npm` not required**; live keys BLOCKED.
 - **Offline:** SQLite + queue + idempotency + FIFO + reconnect + restart + conflicts + **cache clear on logout.**
 - **Security audit:** injection/XSS/RBAC/IDOR/JWT/OTP/CORS/headers/leakage/IAM/S3/secrets/webhook; **CSP hardening noted.**
-- **Backend coverage:** **90.84% lines / 73.9% branch / 94.07% funcs** (≥70%).
+- **Backend coverage:** **87.26% lines / 74.3% branch / 87.46% funcs** (≥70%); no business-logic exclusion.
 - **Lighthouse:** web 83-85, a11y 95+, bp/seo 100; FCP/LCP ~0.8s; CLS 0.
 - **APK build status:** package + profile ready; **BLOCKED (no SDK/EAS auth).**
 - **Deployment status:** IaC valid + builds; **BLOCKED (AWS creds).**

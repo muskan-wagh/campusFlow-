@@ -107,7 +107,16 @@ export class NotificationService {
       message: input.message,
       occurredAt: createdAt,
     };
-    await this.realtime.publish(recipient.userId, event);
+    // Real-time delivery is best-effort: a websocket failure must not undo the
+    // persisted notification or fail the originating operation.
+    try {
+      await this.realtime.publish(recipient.userId, event);
+    } catch (err) {
+      logger.warn("notification.realtime.failed", {
+        userId: recipient.userId,
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+    }
 
     if (this.config.emailEnabled && recipient.email && this.config.sesFromEmail) {
       try {

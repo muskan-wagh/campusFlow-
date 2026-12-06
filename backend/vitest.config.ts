@@ -21,9 +21,6 @@ export default defineConfig({
       exclude: [
         "src/**/*.test.ts",
         "src/test-support/**",
-        "src/services/razorpay.ts",
-        "src/services/notifications.ts",
-        "src/services/local-s3.ts",
       ],
       thresholds: {
         lines: 70,
