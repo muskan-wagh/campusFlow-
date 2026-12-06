@@ -37,7 +37,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
-              `connect-src 'self' ${(process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/v1$/, "")} ${process.env.NEXT_PUBLIC_WS_ENDPOINT ?? ""} wss: https://cognito-idp.*.amazonaws.com https://checkout.razorpay.com https://*.razorpay.com`.trim(),
+              `connect-src 'self' ${(process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/v1$/, "")} ${process.env.NEXT_PUBLIC_WS_ENDPOINT ?? ""} wss: https://*.amazonaws.com https://checkout.razorpay.com https://*.razorpay.com`.trim(),
               "frame-src 'self' https://checkout.razorpay.com https://*.razorpay.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",
