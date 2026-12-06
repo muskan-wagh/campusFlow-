@@ -157,6 +157,7 @@ async function route(event: ApiGatewayHttpEvent, request: RequestContext): Promi
     return jsonResponse(200, { recruiter: await svc.placement.getMyRecruiterProfile(ctx.user) }, request.requestId);
   }
   if (m === "GET" && path === "/v1/recruiters/me/drives") {
+    if (ctx.user.role !== UserRole.RECRUITER) throw forbidden();
     const driveQuery: DriveListQuery = { ...query };
     return jsonResponse(200, await svc.placement.listDrives(ctx.user, driveQuery, query), request.requestId);
   }

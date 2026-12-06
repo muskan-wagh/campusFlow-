@@ -8,6 +8,8 @@ import { extractBearerToken } from "../auth/jwt";
 import { logger } from "../lib/logger";
 import { nowIso } from "../lib/ids";
 import { createCoreServices, type CoreServices } from "../services/core-services";
+import { createDevAwareVerifier } from "../auth/local-dev";
+import { isDynamoMode } from "../services/runtime";
 import { UserService } from "../services/user-service";
 
 let cachedServices: CoreServices | null = null;
@@ -18,7 +20,10 @@ function services(): CoreServices {
   return cachedServices;
 }
 function verifier(): JwtVerifier {
-  cachedVerifier ??= services().createVerifier();
+  cachedVerifier ??= createDevAwareVerifier({
+    dynamoMode: isDynamoMode(process.env),
+    createCognitoVerifier: () => services().createVerifier(),
+  });
   return cachedVerifier;
 }
 

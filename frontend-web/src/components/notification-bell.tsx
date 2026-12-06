@@ -53,7 +53,15 @@ export function NotificationBell() {
         const socket = new WebSocket(url);
         socketRef.current = socket;
         socket.onopen = () => setRealtime(true);
-        socket.onmessage = () => void refresh();
+        socket.onmessage = (event) => {
+          void refresh();
+          // Let any data view refresh itself for real-time entity updates
+          // (e.g. recruiter status changes) without a page reload.
+          let parsed: unknown;
+          try { parsed = JSON.parse(typeof event.data === "string" ? event.data : ""); } catch { parsed = undefined; }
+          window.dispatchEvent(new CustomEvent("campusflow:realtime", { detail: parsed }));
+          window.dispatchEvent(new Event("campusflow:notifications-changed"));
+        };
         socket.onerror = () => socket.close();
         socket.onclose = () => {
           setRealtime(false);

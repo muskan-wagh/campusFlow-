@@ -49,5 +49,12 @@ export function useAsyncData<T>(loader: () => Promise<T>, deps: readonly unknown
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, version]);
 
+  // Real-time: reload when the backend pushes an entity update over WebSocket.
+  useEffect(() => {
+    function onRealtime() { reload(); }
+    window.addEventListener("campusflow:realtime", onRealtime);
+    return () => window.removeEventListener("campusflow:realtime", onRealtime);
+  }, [reload]);
+
   return { data, loading, error, reload, setData };
 }
