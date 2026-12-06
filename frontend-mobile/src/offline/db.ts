@@ -412,7 +412,7 @@ export async function findActivePendingApplication(userId: string, driveId: stri
 export async function getPendingOperations(userId: string): Promise<PendingApplicationRecord[]> {
   const db = await getOfflineDatabase();
   const rows = await db.getAllAsync<PendingRow>(
-    "SELECT * FROM pending_operations WHERE user_id = ? ORDER BY created_at DESC",
+    "SELECT * FROM pending_operations WHERE user_id = ? ORDER BY created_at ASC",
     [userId],
   );
   return rows.map(rowToPendingOperation);

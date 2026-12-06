@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { confirmEmailOtp, friendlyAuthError, getAccessToken, isCognitoConfigured, signOut, startEmailOtpSignIn } from "./src/auth";
 import { getMe, type MeResponse } from "./src/api";
+import { clearOfflineCache } from "./src/offline/service";
 import { HomeShell } from "./src/HomeShell";
 
 type Screen = "loading" | "login" | "otp" | "app";
@@ -65,6 +66,7 @@ export default function App() {
 
   async function onLogout() {
     await signOut();
+    await clearOfflineCache();
     setMe(null); setCode(""); setSession(""); setError(null); setInfo(null);
     setScreen("login");
   }
