@@ -133,15 +133,14 @@ pass. Full evidence + honest `BLOCKED` items in
 ## Hosted web app
 
 - **Local production:** `pnpm build && pnpm --filter frontend-web start` → `http://localhost:3000`. **Lighthouse (prod): perf 83/85, a11y 95+, best-practices 100, seo 100; FCP/LCP ~0.8s; CLS 0.** Security headers (CSP/HSTS/frame/nosniff/Referrer-Policy/Permissions-Policy).
-- **Public hosted web:** Vercel/Amplify ready (`docs/vercel-deployment.md`, `docs/deployment.md`). **Not deployed to a new public URL here** (no Vercel token; production deploy needs explicit approval; Cognito OTP email needs SES non-sandbox). **No hosted link is claimed.** Point `NEXT_PUBLIC_API_BASE_URL` at the deployed API above + set `NEXT_PUBLIC_COGNITO_*`; ensure backend `CorsAllowedOrigins` includes the web origin.
+- **✅ Public hosted web:** **`https://campus-flow-beta-azure.vercel.app`** (Vercel, HTTP 200 verified; GitHub→Vercel redeploy on push; my security headers live). **Sign-in fix applied:** CSP `connect-src` now uses valid `https://*.amazonaws.com` (was blocking Cognito → "Failed to fetch"); OTP screen reached with 0 errors. **Live OTP *email* needs Cognito + SES non-sandbox** (verified-only otherwise). Backend CORS includes this origin.
 
 ## Android APK
 
 - `android.package=com.campusflow.app`, `eas.json` `preview` → `buildType: apk`, icons, `android.package`, public env. `docs/mobile-build.md`.
-- **EAS cloud build triggered (no local Android SDK needed):** `npx eas-cli@latest build -p android --profile preview`.
-  - Build `8688dcca-8f62-4c18-9f26-f9bbf79ec29f`, logs `https://expo.dev/accounts/muskan16waghs-team/projects/campusflow/builds/8688dcca-8f62-4c18-9f26-f9bbf79ec29f`. **Status at report time: in progress; no APK artifact link yet; not claimed.**
-  - When finished: `npx eas-cli build:download 8688dcca-8f62-4c18-9f26-f9bbf79ec29f` or open the logs URL → download APK. Build env `EXPO_PUBLIC_API_BASE_URL` = public API.
-- **No APK file is committed; no download link is claimed until a build completes + is verified.**
+- **✅ EAS cloud build finished + APK verified downloadable:** **`https://expo.dev/artifacts/eas/724qnSlP9NPA21eDyqGrk3Tt8M1-pH3keYzZJmX8G5s.apk`** (71 MB; downloaded; `file` = "Android package (APK)"; `PK`; `com.campusflow.app`; build `8688dcca`, no local Android SDK).
+  - Logs `https://expo.dev/accounts/muskan16waghs-team/projects/campusflow/builds/8688dcca-8f62-4c18-9f26-f9bbf79ec29f`. Rebuild `npx eas-cli@latest build -p android --profile preview`; download `npx eas-cli build:download 8688dcca-8f62-4c18-9f26-f9bbf79ec29f`. Build env `EXPO_PUBLIC_API_BASE_URL`=public API. `preview.env` set.
+- APK isn't committed (large); the verified EAS artifact link above is the download. Login on device uses Cognito + SES (OTP email; sandbox caveat).
 
 ## Postman
 
