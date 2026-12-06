@@ -1,9 +1,12 @@
 import http from "node:http";
 import { randomUUID } from "node:crypto";
+import { UserRole } from "@campusflow/contracts";
 import { getHealth } from "./health";
+import { AppError } from "./lib/errors";
 import { logger } from "./lib/logger";
 import type { ApiGatewayHttpEvent, ApiGatewayHttpResult } from "./lib/http";
-import { localRuntime } from "./services/runtime";
+import { LocalOtpService } from "./services/local-otp";
+import { isDynamoMode, localRuntime } from "./services/runtime";
 
 /**
  * Local dev server only (no AWS). This helps verify the backend package runs.
@@ -51,6 +54,23 @@ function sendJson(res: http.ServerResponse, statusCode: number, body: unknown, r
   res.end(JSON.stringify(body));
 }
 
+function parseJsonObject(raw: Buffer): Record<string, unknown> {
+  if (raw.length === 0) return {};
+  try {
+    const parsed = JSON.parse(raw.toString("utf8"));
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // handled below
+  }
+  throw new AppError(400, "VALIDATION_ERROR", "Request body must be a JSON object");
+}
+
+const localOtp = new LocalOtpService();
+const localOtpEnabled =
+  !isDynamoMode() && (process.env.LOCAL_OTP_ENABLED ?? "true").toLowerCase() !== "false";
+
 const server = http.createServer(async (req, res) => {
   const requestId = randomUUID();
   const start = Date.now();
@@ -71,6 +91,77 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, getHealth({ stage: "local", requestId }), requestId, origin);
       logger.info("request.end", { handler: "local.health", requestId, method, path, statusCode: 200, durationMs: Date.now() - start });
       return;
+    }
+
+    // Dev-only OTP fallback: no email is sent, the code is returned to the local
+    // client and logged in the terminal. Never mounted in the Lambda handlers.
+    if (path === "/v1/auth/local/request-otp" || path === "/v1/auth/local/verify-otp") {
+      if (!localOtpEnabled) {
+        sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Not found", requestId } }, requestId, origin);
+        return;
+      }
+      if (method !== "POST") {
+        sendJson(res, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Use POST", requestId } }, requestId, origin);
+        return;
+      }
+
+      try {
+        const body = parseJsonObject(await readRawBody(req));
+        const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          throw new AppError(400, "VALIDATION_ERROR", "Enter a valid email address");
+        }
+
+        if (path.endsWith("request-otp")) {
+          const roleInput = typeof body.role === "string" ? body.role.toUpperCase() : UserRole.STUDENT;
+          if (!Object.values(UserRole).includes(roleInput as UserRole)) {
+            throw new AppError(400, "VALIDATION_ERROR", "Role must be STUDENT, TPO or RECRUITER");
+          }
+          const challenge = localOtp.request(email, roleInput as UserRole);
+          logger.info("local.otp.generated", {
+            requestId,
+            email: challenge.email,
+            role: challenge.role,
+            expiresAt: new Date(challenge.expiresAt).toISOString(),
+          });
+          sendJson(res, 200, {
+            ok: true,
+            email: challenge.email,
+            role: challenge.role,
+            code: challenge.code,
+            expiresAt: challenge.expiresAt,
+            delivery: "local-console",
+          }, requestId, origin);
+          return;
+        }
+
+        const code = typeof body.code === "string" ? body.code.trim() : "";
+        if (!/^\d{6}$/.test(code)) {
+          throw new AppError(400, "VALIDATION_ERROR", "Enter the 6-digit local OTP");
+        }
+        const verified = localOtp.verify(email, code);
+        const expiresIn = 12 * 60 * 60;
+        sendJson(res, 200, {
+          accessToken: verified.token,
+          idToken: verified.token,
+          tokenType: "Bearer",
+          expiresIn,
+          expiresAt: Date.now() + expiresIn * 1000,
+          role: verified.role,
+          email: verified.email,
+          localDev: true,
+        }, requestId, origin);
+        return;
+      } catch (err) {
+        const status = err instanceof AppError ? err.statusCode : 500;
+        const code = err instanceof AppError ? err.code : "INTERNAL_ERROR";
+        const message = err instanceof AppError ? err.message : "Local OTP failed";
+        if (!(err instanceof AppError)) {
+          logger.error("local.otp.error", { requestId, errorMessage: err instanceof Error ? err.message : String(err) });
+        }
+        sendJson(res, status, { error: { code, message, requestId } }, requestId, origin);
+        return;
+      }
     }
 
     // Local signed object storage endpoints (dev-only replacement for S3 presign).
@@ -159,6 +250,31 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, () => {
-  logger.info("local.server.start", { port, url: `http://localhost:${port}` });
-});
+async function bootstrap(): Promise<void> {
+  // Local demo data is seeded by default so the app is presentable immediately.
+  // Set SEED_DEMO_DATA=false to start with an empty in-memory store.
+  if (!isDynamoMode() && (process.env.SEED_DEMO_DATA ?? "true").toLowerCase() !== "false") {
+    try {
+      const { createCoreServices } = await import("./services/core-services");
+      const { seedDemoData } = await import("./seed/demo-data");
+      const summary = await seedDemoData(createCoreServices());
+      logger.info("local.seed.complete", {
+        alreadySeeded: summary.alreadySeeded,
+        students: summary.students,
+        companies: summary.companies,
+        drives: summary.drives,
+        applications: summary.applications,
+        interviews: summary.interviews,
+        offers: summary.offers,
+      });
+    } catch (error) {
+      // Seeding must never prevent the API from starting.
+      logger.error("local.seed.failed", { errorMessage: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  server.listen(port, () => {
+    logger.info("local.server.start", { port, url: `http://localhost:${port}` });
+  });
+}
+
+void bootstrap();

@@ -2,11 +2,12 @@
   "name": "backend",
   "version": "0.1.0",
   "private": true,
-  "description": "CampusFlow backend - shared AWS Lambda API handlers (skeleton)",
+  "description": "CampusFlow backend - AWS Lambda API handlers, services and demo seed",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
     "dev": "tsx watch src/local.ts",
+    "seed:demo": "tsx src/seed/seed-demo.ts",
     "build": "tsc -p tsconfig.json",
     "build:lambda": "node scripts/build-lambda.mjs",
     "typecheck": "tsc --noEmit",
