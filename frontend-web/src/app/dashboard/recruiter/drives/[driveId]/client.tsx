@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { ApplicantsTable } from "@/components/applicants-table";
-import { Icon } from "@/components/icon";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, LoadingBlock, PageHeader } from "@/components/ui";
 import { getDrive } from "@/lib/api";
@@ -16,7 +15,7 @@ export default function RecruiterDriveDetailClient({ driveId }: { driveId: strin
   if (drive.error && !drive.data) {
     return (
       <div className="stack">
-        <Link href="/dashboard/recruiter/drives" className="breadcrumb"><Icon name="chevron-left" size={14} /> Back to drives</Link>
+        <Breadcrumbs items={[{ label: "Assigned drives", href: "/dashboard/recruiter/drives" }, { label: "Drive" }]} />
         <Alert tone="error" title="Drive unavailable">{drive.error}</Alert>
       </div>
     );
@@ -26,7 +25,7 @@ export default function RecruiterDriveDetailClient({ driveId }: { driveId: strin
 
   return (
     <div className="stack">
-      <Link href="/dashboard/recruiter/drives" className="breadcrumb"><Icon name="chevron-left" size={14} /> Back to drives</Link>
+      <Breadcrumbs items={[{ label: "Assigned drives", href: "/dashboard/recruiter/drives" }, { label: data.title }]} />
       <PageHeader
         eyebrow={data.companyName}
         title={data.title}

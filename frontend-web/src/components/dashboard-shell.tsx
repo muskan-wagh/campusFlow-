@@ -15,7 +15,9 @@ import {
 import { Icon } from "./icon";
 import { NotificationBell } from "./notification-bell";
 import { SessionProvider, useSession } from "./session";
+import { ThemeToggle } from "./theme";
 import { Avatar, LoadingBlock } from "./ui";
+import { UserMenu } from "./user-menu";
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   return (
@@ -197,16 +199,16 @@ function ShellFrame({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="topbar-actions">
+            <ThemeToggle />
             <NotificationBell />
             <span className={`role-pill role-${me.user.role.toLowerCase()}`}>{ROLE_SHORT_LABELS[me.user.role]}</span>
-            <div className="topbar-user" title={me.user.email}>
-              <Avatar name={userLabel} size="sm" />
-              <span>{userLabel}</span>
-            </div>
-            <button type="button" className="btn btn-secondary btn-sm topbar-signout" onClick={signOut}>
-              <Icon name="logout" size={16} />
-              Sign out
-            </button>
+            <UserMenu
+              name={userLabel}
+              email={me.user.email}
+              role={me.user.role}
+              onSignOut={signOut}
+              profileHref={me.user.role === "STUDENT" ? "/student/profile" : undefined}
+            />
           </div>
         </header>
 

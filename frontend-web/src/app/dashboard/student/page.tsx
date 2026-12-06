@@ -12,6 +12,7 @@ import {
   listMyApplications,
   listMyInterviews,
   listMyOffers,
+  listNotifications,
 } from "@/lib/api";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
 import { useAsyncData } from "@/lib/use-async";
@@ -22,6 +23,7 @@ export default function StudentOverviewPage() {
   const applications = useAsyncData(() => listMyApplications({ limit: 5 }), []);
   const interviews = useAsyncData(() => listMyInterviews(), []);
   const offers = useAsyncData(() => listMyOffers(), []);
+  const notifications = useAsyncData(() => listNotifications({ limit: 3 }), []);
 
   const [now] = useState(() => Date.now());
   const loading = drives.loading || applications.loading;
@@ -68,6 +70,13 @@ export default function StudentOverviewPage() {
       ) : null}
 
       <div className="stat-grid">
+        <StatCard
+          label="Profile completion"
+          value={me?.studentProfile ? `${me.studentProfile.completionPercentage}%` : "—"}
+          hint={me?.studentProfile?.resumeUploaded ? "Resume uploaded" : "Add a resume"}
+          icon="user"
+          tone="emerald"
+        />
         <StatCard
           label="Applications"
           value={applications.data?.items.length ?? "—"}
@@ -206,6 +215,58 @@ export default function StudentOverviewPage() {
                     </small>
                   </span>
                   <StatusBadge kind="offer" status={offer.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="content-grid">
+        <section className="card card-pad">
+          <div className="section-heading">
+            <div>
+              <h2>Profile &amp; resume</h2>
+              <p>Keep your profile complete to stay eligible.</p>
+            </div>
+            <InlineLink href="/student/profile">Edit profile</InlineLink>
+          </div>
+          <dl className="detail-list">
+            <div>
+              <dt>Completion</dt>
+              <dd>{me?.studentProfile ? `${me.studentProfile.completionPercentage}%` : "—"}</dd>
+            </div>
+            <div>
+              <dt>Resume</dt>
+              <dd>{me?.studentProfile?.resumeUploaded ? "Uploaded" : "Not uploaded"}</dd>
+            </div>
+          </dl>
+          <div className="row wrap" style={{ marginTop: 12 }}>
+            <Link href="/student/profile" className="btn btn-secondary btn-sm">
+              <Icon name="file" size={14} /> Manage resume
+            </Link>
+          </div>
+        </section>
+
+        <section className="card card-pad">
+          <div className="section-heading">
+            <div>
+              <h2>Notifications</h2>
+              <p>Recent activity on your account.</p>
+            </div>
+            <InlineLink href="/dashboard/notifications">View all</InlineLink>
+          </div>
+          {notifications.data && notifications.data.items.length === 0 ? (
+            <EmptyState icon="bell" title="No notifications yet" description="Status changes, interview invites and offers will appear here." />
+          ) : (
+            <ul className="stack" style={{ gap: 10, listStyle: "none", padding: 0, margin: 0 }}>
+              {notifications.data?.items.map((notification) => (
+                <li key={notification.notificationId} className="list-row">
+                  <span className="list-row-main">
+                    <strong>{notification.title}</strong>
+                    <small>{notification.message}</small>
+                  </span>
+                  <span className="muted" style={{ fontSize: 11, whiteSpace: "nowrap" }}>{relativeTime(notification.createdAt)}</span>
                 </li>
               ))}
             </ul>

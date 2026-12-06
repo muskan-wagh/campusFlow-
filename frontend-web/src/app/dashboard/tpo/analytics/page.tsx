@@ -1,7 +1,8 @@
 "use client";
 
-import { Alert, EmptyState, LoadingBlock, PageHeader, SectionHeading, StatCard } from "@/components/ui";
+import { Alert, EmptyState, PageHeader, SectionHeading, StatCard } from "@/components/ui";
 import { StatusBadge } from "@/components/status-badge";
+import { PageSkeleton } from "@/components/skeleton";
 import { getAnalyticsOverview } from "@/lib/api";
 import { formatDateTime, formatStatus } from "@/lib/format";
 import { useAsyncData } from "@/lib/use-async";
@@ -19,7 +20,7 @@ export default function TpoAnalyticsPage() {
       </div>
     );
   }
-  if (analytics.loading && !analytics.data) return <LoadingBlock label="Crunching placement metrics…" />;
+  if (analytics.loading && !analytics.data) return <PageSkeleton />;
   if (!analytics.data) return null;
 
   const data = analytics.data;
