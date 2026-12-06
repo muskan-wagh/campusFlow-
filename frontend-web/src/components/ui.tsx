@@ -93,6 +93,29 @@ export function EmptyState({
   );
 }
 
+export function ErrorState({
+  title = "Something went wrong",
+  description,
+  action,
+  icon = "alert",
+}: {
+  title?: string;
+  description?: ReactNode;
+  action?: ReactNode;
+  icon?: IconName;
+}) {
+  return (
+    <div className="empty-state" role="alert">
+      <span className="empty-icon" style={{ borderColor: "var(--rose-soft)", background: "var(--rose-soft)", color: "var(--rose)" }}>
+        <Icon name={icon} size={24} />
+      </span>
+      <h2>{title}</h2>
+      {description ? <p>{description}</p> : null}
+      {action ? <div className="empty-action">{action}</div> : null}
+    </div>
+  );
+}
+
 export function Modal({
   open,
   onClose,
