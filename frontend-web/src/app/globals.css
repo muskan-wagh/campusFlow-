@@ -4067,3 +4067,27 @@ a.list-row:hover {
     animation: none !important;
   }
 }
+
+[data-theme="dark"] .btn-danger {
+  border-color: color-mix(in srgb, var(--rose) 35%, transparent);
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+[data-theme="dark"] .btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rose-soft) 70%, var(--rose) 12%);
+}
+
+[data-theme="dark"] .btn-success {
+  background: #067a55;
+  color: #fff;
+}
+
+[data-theme="dark"] .btn-success:hover:not(:disabled) {
+  background: #059669;
+}
+
+[data-theme="dark"] .role-student {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
