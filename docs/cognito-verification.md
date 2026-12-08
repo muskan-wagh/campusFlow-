@@ -48,14 +48,16 @@ rejected. Leave it alone unless a cleanup is approved.
   no session is returned. An already-existing unconfirmed account gets a new
   confirmation code via `ResendConfirmationCode`.
 - **New users must be self-registered before an OTP can be sent.** When the app
-  client has `PreventUserExistenceErrors=ENABLED` (the console default),
-  `InitiateAuth` with `USER_AUTH` answers an unknown email with a *simulated*
-  challenge that has no `Session` — no account is created and no email is sent.
-  The web/mobile clients treat a session-less response exactly like
-  `UserNotFoundException` and self-register the user first. The "Resend code"
-  button is also challenge-aware: it resends a sign-up confirmation code while
-  the account is unconfirmed and requests a fresh EMAIL_OTP challenge once the
-  account is confirmed.
+  client has `PreventUserExistenceErrors=ENABLED` (the console default, and the
+  setting on `CampusFlow-Web`), `InitiateAuth` with `USER_AUTH` answers an
+  unknown email with a *simulated* EMAIL_OTP challenge that even includes a
+  valid-looking `Session` — no account is created and no email is sent. A
+  session-less check is therefore not enough. The web/mobile clients call
+  `SignUp` first: it creates the account and emails a confirmation code for a
+  new email, and reliably returns `UsernameExistsException` for an existing one
+  (then `InitiateAuth` sends the real sign-in OTP). The "Resend code" button is
+  challenge-aware: it resends a sign-up confirmation code while the account is
+  unconfirmed and requests a fresh EMAIL_OTP challenge once it is confirmed.
 - The backend (`backend/src/auth/jwt.ts`) verifies the token against the pool
   JWKS, pins the issuer, checks `token_use`, allows only the two client ids and
   reads roles exclusively from `cognito:groups`.
@@ -83,8 +85,9 @@ console warnings need to disappear - no SMS configuration is required.
   never submitted back to Cognito.
 - The TPO/RECRUITER groups must be assigned manually in the Cognito console
   (there is no in-app group-management API).
-- SES is still in the sandbox: OTP email reaches only verified recipients
-  (currently `muskanwagh1608@gmail.com`), with a 200/day, 1/second quota.
+- SES is still in the sandbox (`ProductionAccessEnabled=false`): OTP email
+  reaches only verified recipients, with a 200/day, 1/second quota. Verified
+  identities: `muskanwagh1608@gmail.com`, `noreplayhirestack@gmail.com`.
   This is why a new user's email never receives a code while a sign-in as
   `muskanwagh1608@gmail.com` works. Request SES production access (or verify
   every test recipient) before onboarding real users. The app code fix above

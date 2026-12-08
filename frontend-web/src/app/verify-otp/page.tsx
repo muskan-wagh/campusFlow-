@@ -115,7 +115,7 @@ export default function VerifyOtpPage() {
       } else {
         // Resend is challenge-aware: a confirmation code is resent while the
         // account is unconfirmed, otherwise a fresh sign-in OTP is requested.
-        const next = await resendVerificationCode(email);
+        const next = await resendVerificationCode(email, challenge);
         if (next.challenge === "EMAIL_OTP") {
           setSession(next.session);
           setChallenge("EMAIL_OTP");

@@ -64,14 +64,18 @@ describe("Cognito configuration", () => {
 });
 
 describe("email OTP sign-in", () => {
-  it("sends a USER_AUTH EMAIL_OTP request and returns the session", async () => {
-    const fetch = fetchMock().mockResolvedValue(jsonResponse({ Session: "s1", ChallengeName: "EMAIL_OTP" }));
+  it("probes with SignUp, then starts USER_AUTH for an existing user", async () => {
+    const fetch = fetchMock()
+      .mockResolvedValueOnce(jsonResponse({ __type: "UsernameExistsException", message: "User already exists" }, false))
+      .mockResolvedValueOnce(jsonResponse({ Session: "s1", ChallengeName: "EMAIL_OTP" }));
 
     await expect(startEmailOtpSignIn(" Student@Example.edu ")).resolves.toEqual({ session: "s1", challenge: "EMAIL_OTP" });
 
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = fetch.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const [url, signUpInit] = fetch.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
     expect(url).toBe("https://cognito-idp.ap-southeast-2.amazonaws.com/");
+    expect(signUpInit.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.SignUp");
+    const init = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
     expect(init.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.InitiateAuth");
     expect(JSON.parse(String(init.body))).toMatchObject({
       AuthFlow: "USER_AUTH",
@@ -80,20 +84,18 @@ describe("email OTP sign-in", () => {
     });
   });
 
-  it("self-registers a new user on UserNotFoundException and asks for the sign-up code", async () => {
+  it("self-registers an unknown email via SignUp and asks for the sign-up code", async () => {
     if (!globalThis.crypto?.randomUUID) {
       vi.stubGlobal("crypto", { randomUUID: () => "00000000-0000-4000-8000-000000000000" });
     }
-    const fetch = fetchMock()
-      .mockResolvedValueOnce(jsonResponse({ __type: "UserNotFoundException", message: "User not found" }, false))
-      .mockResolvedValueOnce(
-        jsonResponse({
-          UserConfirmed: false,
-          UserSub: "sub-new",
-          Session: "signup-session",
-          CodeDeliveryDetails: { AttributeName: "email", DeliveryMedium: "EMAIL", Destination: "n***@e***" },
-        }),
-      );
+    const fetch = fetchMock().mockResolvedValueOnce(
+      jsonResponse({
+        UserConfirmed: false,
+        UserSub: "sub-new",
+        Session: "signup-session",
+        CodeDeliveryDetails: { AttributeName: "email", DeliveryMedium: "EMAIL", Destination: "n***@e***" },
+      }),
+    );
 
     await expect(startEmailOtpSignIn("new@example.edu")).resolves.toEqual({
       session: "",
@@ -101,9 +103,9 @@ describe("email OTP sign-in", () => {
       destination: "n***@e***",
     });
 
-    // No InitiateAuth retry: an UNCONFIRMED user cannot start an OTP challenge.
-    expect(fetch).toHaveBeenCalledTimes(2);
-    const signUpInit = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
+    // No InitiateAuth: an UNCONFIRMED user cannot start an OTP challenge.
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const signUpInit = fetch.mock.calls[0][1] as RequestInit & { headers: Record<string, string> };
     expect(signUpInit.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.SignUp");
     expect(JSON.parse(String(signUpInit.body))).toMatchObject({
       ClientId: CLIENT,
@@ -112,33 +114,9 @@ describe("email OTP sign-in", () => {
     });
   });
 
-  it("self-registers when PreventUserExistenceErrors returns a simulated challenge without a session", async () => {
-    if (!globalThis.crypto?.randomUUID) {
-      vi.stubGlobal("crypto", { randomUUID: () => "00000000-0000-4000-8000-000000000000" });
-    }
-    const fetch = fetchMock()
-      .mockResolvedValueOnce(jsonResponse({ ChallengeName: "EMAIL_OTP" }))
-      .mockResolvedValueOnce(
-        jsonResponse({
-          UserConfirmed: false,
-          UserSub: "sub-new",
-          CodeDeliveryDetails: { AttributeName: "email", DeliveryMedium: "EMAIL", Destination: "n***@e***" },
-        }),
-      );
-
-    await expect(startEmailOtpSignIn("new@example.edu")).resolves.toEqual({
-      session: "",
-      challenge: "CONFIRM_SIGN_UP",
-      destination: "n***@e***",
-    });
-
-    expect(fetch).toHaveBeenCalledTimes(2);
-    const signUpInit = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
-    expect(signUpInit.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.SignUp");
-  });
-
   it("asks for the confirmation code when an existing account is unconfirmed", async () => {
     const fetch = fetchMock()
+      .mockResolvedValueOnce(jsonResponse({ __type: "UsernameExistsException", message: "User already exists" }, false))
       .mockResolvedValueOnce(
         jsonResponse({ __type: "UserNotConfirmedException", message: "User is not confirmed." }, false),
       )
@@ -150,7 +128,7 @@ describe("email OTP sign-in", () => {
       destination: "u***@e***",
     });
 
-    const init = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
+    const init = fetch.mock.calls[2][1] as RequestInit & { headers: Record<string, string> };
     expect(init.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.ResendConfirmationCode");
     expect(JSON.parse(String(init.body))).toEqual({ ClientId: CLIENT, Username: "unconfirmed@example.edu" });
   });

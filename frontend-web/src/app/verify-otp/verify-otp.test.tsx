@@ -142,7 +142,7 @@ it("resends the right kind of code for the current challenge", async () => {
   render(<VerifyOtpPage />);
   await user.click(screen.getByRole("button", { name: /Resend code/i }));
 
-  expect(authMocks.resendVerificationCode).toHaveBeenCalledWith("person@college.edu");
+  expect(authMocks.resendVerificationCode).toHaveBeenCalledWith("person@college.edu", "EMAIL_OTP");
   expect(authMocks.storePendingAuth).toHaveBeenCalledWith("person@college.edu", "s2", "STUDENT", "EMAIL_OTP");
   expect(await screen.findByText(/new code is on its way/i)).toBeInTheDocument();
 });

@@ -146,6 +146,11 @@ export function isUserNotFound(err: unknown): boolean {
   return String((err as { code?: string } | null)?.code ?? "").includes("UserNotFound");
 }
 
+export function isUserExists(err: unknown): boolean {
+  const code = String((err as { code?: string } | null)?.code ?? "");
+  return code.includes("UsernameExists") || code.includes("AliasExists");
+}
+
 export function friendlyAuthError(err: unknown): string {
   const code = (err as { code?: string } | null)?.code ?? "";
   const message = err instanceof Error ? err.message : "Something went wrong";

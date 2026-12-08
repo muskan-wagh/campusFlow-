@@ -4,7 +4,7 @@ import {
   friendlyAuthError,
   initiateAuthPayload,
   initiateAuthWithSessionPayload,
-  isUserNotFound,
+  isUserExists,
   isUserNotConfirmed,
   parseAuthResult,
   parseInitiateAuth,
@@ -109,28 +109,35 @@ async function initiateEmailOtp(email: string) {
 export async function startEmailOtpSignIn(email: string): Promise<StartEmailOtpResult> {
   if (!clientId) throw new Error("Cognito client ID is not configured (EXPO_PUBLIC_COGNITO_CLIENT_ID)." );
   const normalized = email.trim().toLowerCase();
-  try {
-    const otp = await initiateEmailOtp(normalized);
-    // With PreventUserExistenceErrors enabled an unknown email gets a
-    // simulated challenge with no Session: no account, no email. Register it.
-    if (!otp.session) return await registerAndStart(normalized);
-    return { ...otp, challenge: "EMAIL_OTP" };
-  } catch (err) {
-    if (isUserNotFound(err)) return await registerAndStart(normalized);
-    if (isUserNotConfirmed(err)) {
-      // A previous sign-up was never confirmed: send a fresh confirmation code.
-      const resent = await resendSignUpCode(normalized);
-      return { session: "", challenge: "CONFIRM_SIGN_UP", destination: resent.CodeDeliveryDetails?.Destination };
-    }
-    throw err;
-  }
-}
 
-async function registerAndStart(email: string): Promise<StartEmailOtpResult> {
-  const signUp = parseSignUp(await signUpStudent(email));
+  // SignUp is the only reliable existence probe: with
+  // PreventUserExistenceErrors ENABLED, InitiateAuth returns a simulated
+  // challenge (with a Session!) for an unknown email and sends no email.
+  let signUp: ReturnType<typeof parseSignUp> | null = null;
+  try {
+    signUp = parseSignUp(await signUpStudent(normalized));
+  } catch (err) {
+    if (!isUserExists(err)) throw err;
+  }
+
+  if (!signUp) {
+    try {
+      const otp = await initiateEmailOtp(normalized);
+      if (!otp.session) throw new Error("Could not start the sign-in challenge. Please try again.");
+      return { ...otp, challenge: "EMAIL_OTP" };
+    } catch (err) {
+      if (isUserNotConfirmed(err)) {
+        const resent = await resendSignUpCode(normalized);
+        return { session: "", challenge: "CONFIRM_SIGN_UP", destination: resent.CodeDeliveryDetails?.Destination };
+      }
+      throw err;
+    }
+  }
+
   // A pre sign-up trigger can auto-confirm users; those can go straight to OTP.
   if (signUp.userConfirmed) {
-    const otp = await initiateEmailOtp(email);
+    const otp = await initiateEmailOtp(normalized);
+    if (!otp.session) throw new Error("Could not start the sign-in challenge. Please try again.");
     return { ...otp, challenge: "EMAIL_OTP" };
   }
   // Self-registered users are UNCONFIRMED: Cognito emailed a confirmation
