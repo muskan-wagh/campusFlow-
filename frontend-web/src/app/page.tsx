@@ -39,6 +39,9 @@ export default function Home() {
           <a href="#platform">Platform</a>
           <a href="#roles">For every role</a>
           <ThemeToggle />
+          <Link href="/signup" className="btn btn-secondary btn-sm">
+            Sign up
+          </Link>
           <Link href="/login" className="btn btn-primary btn-sm">
             Sign in
           </Link>
@@ -56,13 +59,16 @@ export default function Home() {
             every drive, interview and offer — without spreadsheets or forwarded emails.
           </p>
           <div className="hero-actions">
-            <Link href="/login" className="btn btn-primary">
-              Sign in to CampusFlow <Icon name="arrow-right" size={16} />
+            <Link href="/signup" className="btn btn-primary">
+              Create your student account <Icon name="arrow-right" size={16} />
             </Link>
-            <a href="#platform" className="btn btn-secondary">
-              See what&apos;s inside
-            </a>
+            <Link href="/login" className="btn btn-secondary">
+              Sign in to CampusFlow
+            </Link>
           </div>
+          <p className="hero-signup-note">
+            New here? <Link href="/signup">Sign up</Link> with your college email — it takes a minute.
+          </p>
           <div className="hero-proof">
             <div>
               <strong>3 roles</strong>

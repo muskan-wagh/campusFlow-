@@ -2432,6 +2432,19 @@ details > summary {
   margin-top: 28px;
 }
 
+.hero-signup-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.hero-signup-note a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .hero-proof {
   display: flex;
   flex-wrap: wrap;
