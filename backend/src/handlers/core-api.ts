@@ -105,7 +105,7 @@ function requestBody<T>(event: ApiGatewayHttpEvent): T {
 async function authenticate(event: ApiGatewayHttpEvent): Promise<{ ctx: RequestAuthContext; svc: CoreServices }> {
   const svc = services();
   const identity = await verifier().verifyAuthorizationHeader(getHeader(event, "authorization"));
-  const ctx = await new UserService(svc.users, svc.audit).authenticateAndProvision(identity);
+  const ctx = await new UserService(svc.users, svc.audit, svc.userInfo).authenticateAndProvision(identity);
   requireActiveUser(ctx.user);
   await svc.placement.linkRecruiterUser(ctx.user);
   return { ctx, svc };

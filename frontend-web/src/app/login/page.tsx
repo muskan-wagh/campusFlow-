@@ -49,8 +49,8 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
-      const { session } = await startEmailOtpSignIn(normalized);
-      storePendingAuth(normalized, session, selectedRole);
+      const { session, challenge } = await startEmailOtpSignIn(normalized);
+      storePendingAuth(normalized, session, selectedRole, challenge);
       router.push("/verify-otp");
     } catch (err) {
       setError(friendlyAuthError(err));

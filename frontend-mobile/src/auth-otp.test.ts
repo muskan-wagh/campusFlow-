@@ -1,13 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  confirmSignUpPayload,
   friendlyAuthError,
   initiateAuthPayload,
+  initiateAuthWithSessionPayload,
   isUserNotFound,
+  isUserNotConfirmed,
   parseAuthResult,
   parseInitiateAuth,
   parseRefreshResult,
+  parseSignUp,
   refreshAuthPayload,
+  resendConfirmationCodePayload,
   respondToChallengePayload,
   signUpPayload,
 } from "./auth-otp.ts";
@@ -50,8 +55,8 @@ test("parseInitiateAuth returns the session and challenge", () => {
   assert.deepEqual(parseInitiateAuth({ Session: "s2", AvailableChallenges: ["EMAIL_OTP"] }), { session: "s2", challenge: "EMAIL_OTP" });
 });
 
-test("parseInitiateAuth rejects a response without a session", () => {
-  assert.throws(() => parseInitiateAuth({}), /No auth session/);
+test("parseInitiateAuth exposes a session-less response as a simulated challenge", () => {
+  assert.deepEqual(parseInitiateAuth({ ChallengeName: "EMAIL_OTP" }), { session: "", challenge: "EMAIL_OTP" });
 });
 
 test("parseAuthResult returns tokens with an expiry derived from ExpiresIn", () => {
@@ -80,10 +85,50 @@ test("isUserNotFound only matches the Cognito UserNotFound error", () => {
   assert.equal(isUserNotFound(null), false);
 });
 
+test("isUserNotConfirmed only matches the Cognito UserNotConfirmed error", () => {
+  assert.equal(isUserNotConfirmed({ code: "UserNotConfirmedException" }), true);
+  assert.equal(isUserNotConfirmed({ code: "UserNotFoundException" }), false);
+  assert.equal(isUserNotConfirmed(null), false);
+});
+
+test("parseSignUp reports whether the user is confirmed and the masked destination", () => {
+  assert.deepEqual(
+    parseSignUp({ UserConfirmed: false, CodeDeliveryDetails: { Destination: "n***@e***" } }),
+    { userConfirmed: false, destination: "n***@e***" },
+  );
+  assert.deepEqual(parseSignUp({}), { userConfirmed: false, destination: undefined });
+  assert.deepEqual(parseSignUp({ UserConfirmed: true }), { userConfirmed: true, destination: undefined });
+});
+
+test("confirmSignUpPayload normalizes email and code", () => {
+  assert.deepEqual(confirmSignUpPayload(" Student@Example.edu ", " 123456 ", CLIENT), {
+    ClientId: CLIENT,
+    Username: "student@example.edu",
+    ConfirmationCode: "123456",
+  });
+});
+
+test("resendConfirmationCodePayload targets the normalized email", () => {
+  assert.deepEqual(resendConfirmationCodePayload(" Student@Example.edu ", CLIENT), {
+    ClientId: CLIENT,
+    Username: "student@example.edu",
+  });
+});
+
+test("initiateAuthWithSessionPayload uses USER_AUTH with the confirmation session", () => {
+  assert.deepEqual(initiateAuthWithSessionPayload("confirm-session", CLIENT), {
+    AuthFlow: "USER_AUTH",
+    ClientId: CLIENT,
+    Session: "confirm-session",
+  });
+});
+
 test("friendlyAuthError maps Cognito errors to safe messages", () => {
   assert.match(friendlyAuthError({ code: "CodeMismatchException" }), /incorrect/);
   assert.match(friendlyAuthError({ code: "ExpiredCodeException" }), /expired/);
   assert.match(friendlyAuthError({ code: "TooManyRequestsException" }), /Too many attempts/);
   assert.match(friendlyAuthError({ code: "UserNotFoundException" }), /No account/);
+  assert.match(friendlyAuthError({ code: "UserNotConfirmedException" }), /not verified/);
+  assert.match(friendlyAuthError({ code: "UsernameExistsException" }), /already exists/);
   assert.equal(friendlyAuthError(new Error("boom")), "boom");
 });

@@ -73,7 +73,7 @@ describe("LoginPage role dropdown", () => {
       await user.click(screen.getByRole("button", { name: /Send one-time code/i }));
 
       expect(authMocks.startEmailOtpSignIn).toHaveBeenCalledWith("person@college.edu");
-      expect(authMocks.storePendingAuth).toHaveBeenCalledWith("person@college.edu", "s1", value);
+      expect(authMocks.storePendingAuth).toHaveBeenCalledWith("person@college.edu", "s1", value, "EMAIL_OTP");
       expect(push).toHaveBeenCalledWith("/verify-otp");
     });
   }

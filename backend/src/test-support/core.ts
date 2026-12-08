@@ -97,6 +97,8 @@ export async function createTestCore(options?: {
     realtime,
     placement,
     payments,
+    // Tests use the local verifier, which always supplies an email claim.
+    userInfo: { resolveEmail: async () => undefined },
     createVerifier: () => new LocalDevJwtVerifier(),
   };
 

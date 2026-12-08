@@ -1,5 +1,6 @@
 import type { MeResponse, UpdateMeRequest } from "@campusflow/contracts";
 import { CognitoJwtVerifier, type JwtVerifier } from "../auth/jwt";
+import { CognitoUserInfoResolver } from "../auth/cognito-user-info";
 import { createDevAwareVerifier } from "../auth/local-dev";
 import { requireActiveUser } from "../auth/rbac";
 import { loadConfig } from "../lib/config";
@@ -40,7 +41,7 @@ function getService(): UserService {
     repo = localRuntime.users;
   }
   void authStore;
-  cachedService = new UserService(repo);
+  cachedService = new UserService(repo, undefined, new CognitoUserInfoResolver(config.cognitoRegion));
   return cachedService;
 }
 

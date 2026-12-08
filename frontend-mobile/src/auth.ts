@@ -1,14 +1,21 @@
 import * as SecureStore from "expo-secure-store";
 import {
+  confirmSignUpPayload,
   friendlyAuthError,
   initiateAuthPayload,
+  initiateAuthWithSessionPayload,
   isUserNotFound,
+  isUserNotConfirmed,
   parseAuthResult,
   parseInitiateAuth,
   parseRefreshResult,
+  parseSignUp,
   refreshAuthPayload,
+  resendConfirmationCodePayload,
   respondToChallengePayload,
   signUpPayload,
+  type ConfirmSignUpResult,
+  type StartEmailOtpResult,
 } from "./auth-otp";
 
 export { friendlyAuthError };
@@ -78,7 +85,17 @@ async function cognitoRequest<T>(target: string, body: unknown): Promise<T> {
 
 async function signUpStudent(email: string) {
   const randomPassword = `Cf!${Date.now()}Aa1${Math.random().toString(36).slice(2)}`;
-  await cognitoRequest("SignUp", signUpPayload(email, randomPassword, clientId));
+  return cognitoRequest<Parameters<typeof parseSignUp>[0]>(
+    "SignUp",
+    signUpPayload(email, randomPassword, clientId),
+  );
+}
+
+async function resendSignUpCode(email: string) {
+  return cognitoRequest<{ CodeDeliveryDetails?: { Destination?: string } }>(
+    "ResendConfirmationCode",
+    resendConfirmationCodePayload(email, clientId),
+  );
 }
 
 async function initiateEmailOtp(email: string) {
@@ -89,18 +106,73 @@ async function initiateEmailOtp(email: string) {
   return parseInitiateAuth(data);
 }
 
-export async function startEmailOtpSignIn(email: string): Promise<{ session: string }> {
+export async function startEmailOtpSignIn(email: string): Promise<StartEmailOtpResult> {
   if (!clientId) throw new Error("Cognito client ID is not configured (EXPO_PUBLIC_COGNITO_CLIENT_ID)." );
   const normalized = email.trim().toLowerCase();
   try {
-    return await initiateEmailOtp(normalized);
+    const otp = await initiateEmailOtp(normalized);
+    // With PreventUserExistenceErrors enabled an unknown email gets a
+    // simulated challenge with no Session: no account, no email. Register it.
+    if (!otp.session) return await registerAndStart(normalized);
+    return { ...otp, challenge: "EMAIL_OTP" };
   } catch (err) {
-    if (isUserNotFound(err)) {
-      await signUpStudent(normalized);
-      return await initiateEmailOtp(normalized);
+    if (isUserNotFound(err)) return await registerAndStart(normalized);
+    if (isUserNotConfirmed(err)) {
+      // A previous sign-up was never confirmed: send a fresh confirmation code.
+      const resent = await resendSignUpCode(normalized);
+      return { session: "", challenge: "CONFIRM_SIGN_UP", destination: resent.CodeDeliveryDetails?.Destination };
     }
     throw err;
   }
+}
+
+async function registerAndStart(email: string): Promise<StartEmailOtpResult> {
+  const signUp = parseSignUp(await signUpStudent(email));
+  // A pre sign-up trigger can auto-confirm users; those can go straight to OTP.
+  if (signUp.userConfirmed) {
+    const otp = await initiateEmailOtp(email);
+    return { ...otp, challenge: "EMAIL_OTP" };
+  }
+  // Self-registered users are UNCONFIRMED: Cognito emailed a confirmation
+  // code that must be submitted through ConfirmSignUp before sign-in.
+  return { session: "", challenge: "CONFIRM_SIGN_UP", destination: signUp.destination };
+}
+
+/** Resends the sign-up confirmation code for an unconfirmed account. */
+export async function resendSignUpConfirmationCode(email: string): Promise<{ destination?: string }> {
+  const data = await resendSignUpCode(email.trim().toLowerCase());
+  return { destination: data.CodeDeliveryDetails?.Destination };
+}
+
+/**
+ * Completes sign-up confirmation. When Cognito returns a confirmation session
+ * it is exchanged for tokens directly; otherwise a fresh EMAIL_OTP challenge
+ * is requested.
+ */
+export async function confirmSignUpAndSignIn(email: string, code: string): Promise<ConfirmSignUpResult> {
+  const normalized = email.trim().toLowerCase();
+  // The SignUp session is not replayed: it expires quickly while the emailed
+  // code stays valid, and ConfirmSignUp is sufficient with the code alone.
+  const confirmed = await cognitoRequest<{ Session?: string }>(
+    "ConfirmSignUp",
+    confirmSignUpPayload(normalized, code, clientId),
+  );
+
+  if (confirmed.Session) {
+    const auth = await cognitoRequest<Parameters<typeof parseAuthResult>[0] & { Session?: string }>(
+      "InitiateAuth",
+      initiateAuthWithSessionPayload(confirmed.Session, clientId),
+    );
+    if (auth.AuthenticationResult) {
+      const tokens: AuthTokens = { ...parseAuthResult(auth), mode: "cognito", email: normalized };
+      await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(tokens));
+      return { next: "signed-in" };
+    }
+    if (auth.Session) return { next: "email-otp", session: auth.Session };
+  }
+
+  const otp = await initiateEmailOtp(normalized);
+  return { next: "email-otp", session: otp.session };
 }
 
 export async function confirmEmailOtp(email: string, session: string, code: string): Promise<AuthTokens> {

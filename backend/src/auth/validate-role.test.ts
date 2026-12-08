@@ -92,6 +92,22 @@ describe("POST /v1/auth/validate-role", () => {
     expect(res.status).toBe(400);
   });
 
+  it("never grants the claimed role: a rejected claim leaves the account role unchanged", async () => {
+    const services = await makeCore();
+    const token = tokenFor(UserRole.STUDENT, "student@campusflow.local");
+
+    const rejected = await call(token, "POST", "/v1/auth/validate-role", { role: "TPO" });
+    expect(rejected.status).toBe(403);
+
+    // The client's claim must not mutate the authoritative user record.
+    const user = await services.users.getByCognitoSub("local-student-student@campusflow.local");
+    expect(user?.role).toBe("STUDENT");
+
+    const accepted = await call(token, "POST", "/v1/auth/validate-role", { role: "STUDENT" });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.role).toBe("STUDENT");
+  });
+
   it("rejects an inactive user", async () => {
     const core = await createTestCore();
     _setCoreApiState({ services: core.services, verifier: core.verifier });

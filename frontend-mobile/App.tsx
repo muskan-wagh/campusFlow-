@@ -1,7 +1,16 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { confirmEmailOtp, friendlyAuthError, getAccessToken, isCognitoConfigured, signOut, startEmailOtpSignIn } from "./src/auth";
+import {
+  confirmEmailOtp,
+  confirmSignUpAndSignIn,
+  friendlyAuthError,
+  getAccessToken,
+  isCognitoConfigured,
+  resendSignUpConfirmationCode,
+  signOut,
+  startEmailOtpSignIn,
+} from "./src/auth";
 import { getMe, type MeResponse } from "./src/api";
 import { clearOfflineCache } from "./src/offline/service";
 import { HomeShell } from "./src/HomeShell";
@@ -12,6 +21,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("loading");
   const [email, setEmail] = useState("");
   const [session, setSession] = useState("");
+  const [challenge, setChallenge] = useState<"EMAIL_OTP" | "CONFIRM_SIGN_UP">("EMAIL_OTP");
   const [code, setCode] = useState("");
   const [me, setMe] = useState<MeResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,16 +52,31 @@ export default function App() {
     try {
       const r = await startEmailOtpSignIn(normalized);
       setSession(r.session);
+      setChallenge(r.challenge);
+      setCode("");
       setScreen("otp");
     } catch (e) { setError(friendlyAuthError(e)); } finally { setBusy(false); }
   }
 
   async function onVerify() {
     setError(null); setInfo(null);
-    if (!code.trim()) { setError("Enter the OTP code."); return; }
+    if (!code.trim()) { setError("Enter the code from your email."); return; }
     setBusy(true);
     try {
-      await confirmEmailOtp(email, session, code);
+      if (challenge === "CONFIRM_SIGN_UP") {
+        const result = await confirmSignUpAndSignIn(email, code);
+        if (result.next === "email-otp") {
+          // Confirmed, but no sign-in session was returned: a fresh EMAIL_OTP
+          // code was sent instead. Stay here for that code.
+          setSession(result.session);
+          setChallenge("EMAIL_OTP");
+          setCode("");
+          setInfo("Email verified. A sign-in code was sent - enter it to continue.");
+          return;
+        }
+      } else {
+        await confirmEmailOtp(email, session, code);
+      }
       const profile = await getMe();
       setMe(profile);
       setScreen("app");
@@ -60,14 +85,24 @@ export default function App() {
 
   async function onResend() {
     setError(null); setInfo(null); setBusy(true);
-    try { const r = await startEmailOtpSignIn(email); setSession(r.session); setInfo("A new code was sent."); }
+    try {
+      if (challenge === "CONFIRM_SIGN_UP") {
+        const { destination } = await resendSignUpConfirmationCode(email);
+        setInfo(`A new confirmation code was sent${destination ? ` to ${destination}` : ""}.`);
+      } else {
+        const r = await startEmailOtpSignIn(email);
+        setSession(r.session);
+        setChallenge(r.challenge);
+        setInfo(r.challenge === "CONFIRM_SIGN_UP" ? "Confirm your email with the code we sent." : "A new code was sent.");
+      }
+    }
     catch (e) { setError(friendlyAuthError(e)); } finally { setBusy(false); }
   }
 
   async function onLogout() {
     await signOut();
     await clearOfflineCache();
-    setMe(null); setCode(""); setSession(""); setError(null); setInfo(null);
+    setMe(null); setCode(""); setSession(""); setChallenge("EMAIL_OTP"); setError(null); setInfo(null);
     setScreen("login");
   }
 
@@ -105,17 +140,23 @@ export default function App() {
 
         {screen === "otp" && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Verify your email</Text>
-            <Text style={styles.muted}>Code sent to {email}</Text>
-            <Text style={styles.label}>One-time code</Text>
+            <Text style={styles.cardTitle}>{challenge === "CONFIRM_SIGN_UP" ? "Confirm your email" : "Verify your email"}</Text>
+            <Text style={styles.muted}>
+              {challenge === "CONFIRM_SIGN_UP" ? `Confirmation code sent to ${email}` : `Code sent to ${email}`}
+            </Text>
+            <Text style={styles.label}>{challenge === "CONFIRM_SIGN_UP" ? "Confirmation code" : "One-time code"}</Text>
             <TextInput style={styles.input} value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="Enter code" />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             {info ? <Text style={styles.info}>{info}</Text> : null}
             <Pressable style={styles.button} onPress={onVerify} disabled={busy}>
-              <Text style={styles.buttonText}>{busy ? "Verifying..." : "Verify and continue"}</Text>
+              <Text style={styles.buttonText}>
+                {busy ? "Verifying..." : challenge === "CONFIRM_SIGN_UP" ? "Confirm email" : "Verify and continue"}
+              </Text>
             </Pressable>
             <View style={styles.row}>
-              <Pressable style={styles.secondaryButton} onPress={onResend} disabled={busy}><Text>Resend</Text></Pressable>
+              <Pressable style={styles.secondaryButton} onPress={onResend} disabled={busy}>
+                <Text>{challenge === "CONFIRM_SIGN_UP" ? "Resend confirmation" : "Resend"}</Text>
+              </Pressable>
               <Pressable style={styles.secondaryButton} onPress={() => { setScreen("login"); setCode(""); }}><Text>Change email</Text></Pressable>
             </View>
           </View>

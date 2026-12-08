@@ -21,6 +21,28 @@ export type LocalPendingAuth = {
   expiresAt: number;
 };
 
+/** Challenge the pending Cognito sign-in is currently waiting on. */
+export type PendingChallenge = "EMAIL_OTP" | "CONFIRM_SIGN_UP";
+
+export type PendingAuth = {
+  email: string;
+  session: string;
+  role?: UserRole;
+  challenge: PendingChallenge;
+};
+
+/**
+ * Result of starting an email OTP sign-in. A never-seen email is self-registered
+ * first, which Cognito creates as UNCONFIRMED: the user must submit the emailed
+ * confirmation code before an OTP sign-in challenge is possible.
+ */
+export type StartEmailOtpResult = {
+  session: string;
+  challenge: PendingChallenge;
+  /** Masked destination Cognito reported for the code it emailed. */
+  destination?: string;
+};
+
 type CognitoConfig = {
   region: string;
   clientId: string;
@@ -30,6 +52,7 @@ const TOKEN_KEY = "campusflow.auth.tokens";
 const PENDING_EMAIL_KEY = "campusflow.auth.pendingEmail";
 const PENDING_SESSION_KEY = "campusflow.auth.pendingSession";
 const PENDING_ROLE_KEY = "campusflow.auth.pendingRole";
+const PENDING_CHALLENGE_KEY = "campusflow.auth.pendingChallenge";
 const LOCAL_PENDING_KEY = "campusflow.auth.pendingLocalOtp";
 
 export function getCognitoConfig(): CognitoConfig {
@@ -172,29 +195,89 @@ async function cognitoRequest<T>(target: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-export async function startEmailOtpSignIn(email: string): Promise<{ session: string; challenge: string }> {
+type CodeDeliveryDetails = { AttributeName?: string; DeliveryMedium?: string; Destination?: string };
+
+type SignUpResponse = {
+  UserConfirmed?: boolean;
+  UserSub?: string;
+  Session?: string;
+  CodeDeliveryDetails?: CodeDeliveryDetails;
+};
+
+type AuthResult = {
+  AccessToken?: string;
+  IdToken?: string;
+  RefreshToken?: string;
+  ExpiresIn?: number;
+};
+
+type InitiateAuthResponse = {
+  Session?: string;
+  ChallengeName?: string;
+  AvailableChallenges?: string[];
+  AuthenticationResult?: AuthResult;
+};
+
+export type SignUpConfirmationResult = { next: "signed-in" } | { next: "email-otp"; session: string };
+
+function errorCode(err: unknown): string {
+  return String((err as { code?: string } | null)?.code ?? "");
+}
+
+/**
+ * Self-registers an email and either starts its OTP challenge (auto-confirmed)
+ * or asks the user for the sign-up confirmation code Cognito emailed.
+ */
+async function registerAndStart(email: string, clientId: string): Promise<StartEmailOtpResult> {
+  const signUp = await signUpStudent(email, clientId);
+  // A pre sign-up trigger can auto-confirm users; those can go straight to OTP.
+  if (signUp.UserConfirmed) {
+    const otp = await initiateEmailOtp(email, clientId);
+    return { ...otp, challenge: "EMAIL_OTP" };
+  }
+  // Self-registered users are UNCONFIRMED. Cognito emailed a confirmation
+  // code, and InitiateAuth would fail with UserNotConfirmedException until the
+  // user submits it through ConfirmSignUp.
+  return {
+    session: "",
+    challenge: "CONFIRM_SIGN_UP",
+    destination: signUp.CodeDeliveryDetails?.Destination,
+  };
+}
+
+export async function startEmailOtpSignIn(email: string): Promise<StartEmailOtpResult> {
   assertConfigured();
   const { clientId } = getCognitoConfig();
   const normalized = email.trim().toLowerCase();
 
-  // Attempt USER_AUTH EMAIL_OTP. If user is not found, try sign-up then retry (public self-signup => STUDENT by backend policy).
   try {
-    return await initiateEmailOtp(normalized, clientId);
+    const otp = await initiateEmailOtp(normalized, clientId);
+    // With PreventUserExistenceErrors enabled, an unknown email gets a
+    // simulated challenge with no Session: Cognito never sends an email for
+    // it. Treat that exactly like UserNotFound and self-register the user.
+    if (!otp.session) return await registerAndStart(normalized, clientId);
+    return { ...otp, challenge: "EMAIL_OTP" };
   } catch (err) {
-    const code = (err as { code?: string }).code ?? "";
-    if (code.includes("UserNotFound")) {
-      await signUpStudent(normalized, clientId);
-      return await initiateEmailOtp(normalized, clientId);
+    const code = errorCode(err);
+    if (code.includes("UserNotFound")) return await registerAndStart(normalized, clientId);
+    if (code.includes("UserNotConfirmed")) {
+      // A previous sign-up was never confirmed: send a fresh confirmation code.
+      const resent = await resendSignUpCode(normalized, clientId);
+      return {
+        session: "",
+        challenge: "CONFIRM_SIGN_UP",
+        destination: resent.CodeDeliveryDetails?.Destination,
+      };
     }
     throw err;
   }
 }
 
-async function signUpStudent(email: string, clientId: string): Promise<void> {
-  // SignUp for email-based user. A random password is not used for OTP flow; Cognito may require one.
-  // We generate a strong random password to satisfy pools that require password on sign-up.
+async function signUpStudent(email: string, clientId: string): Promise<SignUpResponse> {
+  // SignUp for email-based user. A random password satisfies pools that still
+  // require one on sign-up; it is discarded because sign-in is passwordless.
   const randomPassword = `Cf!${crypto.randomUUID()}Aa1`;
-  await cognitoRequest("SignUp", {
+  return cognitoRequest<SignUpResponse>("SignUp", {
     ClientId: clientId,
     Username: email,
     Password: randomPassword,
@@ -202,12 +285,39 @@ async function signUpStudent(email: string, clientId: string): Promise<void> {
   });
 }
 
+async function resendSignUpCode(
+  email: string,
+  clientId: string,
+): Promise<{ CodeDeliveryDetails?: CodeDeliveryDetails }> {
+  return cognitoRequest("ResendConfirmationCode", { ClientId: clientId, Username: email });
+}
+
+/**
+ * Sends a fresh sign-up confirmation code. After `ConfirmSignUp` the app may
+ * need another code to sign in, but Cognito only allows
+ * `ResendConfirmationCode` while the account is still unconfirmed. Fall back
+ * to the EMAIL_OTP challenge when confirmation has already completed.
+ */
+export type ResendVerificationResult =
+  | { challenge: "CONFIRM_SIGN_UP"; destination?: string }
+  | { challenge: "EMAIL_OTP"; session: string };
+
+export async function resendVerificationCode(email: string): Promise<ResendVerificationResult> {
+  assertConfigured();
+  const { clientId } = getCognitoConfig();
+  const normalized = email.trim().toLowerCase();
+  try {
+    const resent = await resendSignUpCode(normalized, clientId);
+    return { destination: resent.CodeDeliveryDetails?.Destination, challenge: "CONFIRM_SIGN_UP" };
+  } catch (err) {
+    if (!errorCode(err).includes("UserNotConfirmed")) throw err;
+    const otp = await initiateEmailOtp(normalized, clientId);
+    return { challenge: "EMAIL_OTP", session: otp.session };
+  }
+}
+
 async function initiateEmailOtp(email: string, clientId: string): Promise<{ session: string; challenge: string }> {
-  const data = await cognitoRequest<{
-    Session?: string;
-    ChallengeName?: string;
-    AvailableChallenges?: string[];
-  }>("InitiateAuth", {
+  const data = await cognitoRequest<InitiateAuthResponse>("InitiateAuth", {
     AuthFlow: "USER_AUTH",
     ClientId: clientId,
     AuthParameters: {
@@ -216,23 +326,28 @@ async function initiateEmailOtp(email: string, clientId: string): Promise<{ sess
     },
   });
 
-  if (!data.Session) throw new Error("No auth session returned. Check Cognito USER_AUTH/EMAIL_OTP configuration.");
-  return { session: data.Session, challenge: data.ChallengeName ?? data.AvailableChallenges?.[0] ?? "EMAIL_OTP" };
+  // A session-less response is a simulated challenge (Cognito's response for
+  // an unknown email when PreventUserExistenceErrors is enabled). The caller
+  // uses that signal to self-register instead of showing a dead code screen.
+  return { session: data.Session ?? "", challenge: data.ChallengeName ?? data.AvailableChallenges?.[0] ?? "EMAIL_OTP" };
+}
+
+function tokensFromAuthResult(result: AuthResult | undefined): AuthTokens {
+  if (!result?.AccessToken || !result?.IdToken) {
+    throw new Error("OTP verification did not return tokens. Please try again.");
+  }
+  return {
+    accessToken: result.AccessToken,
+    idToken: result.IdToken,
+    refreshToken: result.RefreshToken,
+    expiresAt: Date.now() + (result.ExpiresIn ?? 3600) * 1000,
+  };
 }
 
 export async function confirmEmailOtp(email: string, session: string, code: string): Promise<AuthTokens> {
   assertConfigured();
   const { clientId } = getCognitoConfig();
-  const data = await cognitoRequest<{
-    AuthenticationResult?: {
-      AccessToken?: string;
-      IdToken?: string;
-      RefreshToken?: string;
-      ExpiresIn?: number;
-    };
-    Session?: string;
-    ChallengeName?: string;
-  }>("RespondToAuthChallenge", {
+  const data = await cognitoRequest<InitiateAuthResponse>("RespondToAuthChallenge", {
     ClientId: clientId,
     ChallengeName: "EMAIL_OTP",
     Session: session,
@@ -242,20 +357,54 @@ export async function confirmEmailOtp(email: string, session: string, code: stri
     },
   });
 
-  const result = data.AuthenticationResult;
-  if (!result?.AccessToken || !result?.IdToken) {
-    throw new Error("OTP verification did not return tokens. Please try again.");
-  }
-
-  const tokens: AuthTokens = {
-    accessToken: result.AccessToken,
-    idToken: result.IdToken,
-    refreshToken: result.RefreshToken,
-    expiresAt: Date.now() + (result.ExpiresIn ?? 3600) * 1000,
-  };
+  const tokens = tokensFromAuthResult(data.AuthenticationResult);
   storeTokens(tokens);
   clearPendingAuth();
   return tokens;
+}
+
+/**
+ * Completes sign-up confirmation for a self-registered user. When Cognito
+ * returns a confirmation session it is exchanged for tokens directly (no
+ * second code); otherwise a fresh EMAIL_OTP challenge is requested.
+ */
+export async function confirmSignUpAndSignIn(
+  email: string,
+  code: string,
+): Promise<SignUpConfirmationResult> {
+  assertConfigured();
+  const { clientId } = getCognitoConfig();
+  const normalized = email.trim().toLowerCase();
+  // The SignUp session is deliberately not replayed here: it expires after the
+  // short auth-session duration while the emailed code stays valid, and a
+  // stale session would make a valid code fail. ConfirmSignUp is sufficient
+  // with the code alone and returns its own session for automatic sign-in.
+  const confirmed = await cognitoRequest<{ Session?: string }>("ConfirmSignUp", {
+    ClientId: clientId,
+    Username: normalized,
+    ConfirmationCode: code.trim(),
+  });
+
+  if (confirmed.Session) {
+    const auth = await cognitoRequest<InitiateAuthResponse>("InitiateAuth", {
+      AuthFlow: "USER_AUTH",
+      ClientId: clientId,
+      Session: confirmed.Session,
+    });
+    if (auth.AuthenticationResult) {
+      storeTokens(tokensFromAuthResult(auth.AuthenticationResult));
+      clearPendingAuth();
+      return { next: "signed-in" };
+    }
+    if (auth.Session) return { next: "email-otp", session: auth.Session };
+  }
+
+  // No auto sign-in session: request a fresh EMAIL_OTP challenge (new code).
+  const otp = await initiateEmailOtp(normalized, clientId);
+  if (!otp.session) {
+    throw new Error("Could not start the sign-in challenge. Please try signing in again.");
+  }
+  return { next: "email-otp", session: otp.session };
 }
 
 let refreshInFlight: Promise<AuthTokens> | null = null;
@@ -341,27 +490,37 @@ function clearCognitoPendingAuth() {
   sessionStorage.removeItem(PENDING_EMAIL_KEY);
   sessionStorage.removeItem(PENDING_SESSION_KEY);
   sessionStorage.removeItem(PENDING_ROLE_KEY);
+  sessionStorage.removeItem(PENDING_CHALLENGE_KEY);
 }
 
 /**
  * The role picked on the sign-in screen. It is only a claim for UX; the
  * backend re-validates it against the server-side role at /auth/validate-role.
  */
-export function storePendingAuth(email: string, session: string, role?: UserRole) {
+export function storePendingAuth(
+  email: string,
+  session: string,
+  role?: UserRole,
+  challenge: PendingChallenge = "EMAIL_OTP",
+) {
   clearLocalPendingAuth();
   sessionStorage.setItem(PENDING_EMAIL_KEY, email.trim().toLowerCase());
   sessionStorage.setItem(PENDING_SESSION_KEY, session);
+  sessionStorage.setItem(PENDING_CHALLENGE_KEY, challenge);
   if (role) sessionStorage.setItem(PENDING_ROLE_KEY, role);
   else sessionStorage.removeItem(PENDING_ROLE_KEY);
 }
-export function getPendingAuth(): { email: string; session: string; role?: UserRole } | null {
+export function getPendingAuth(): PendingAuth | null {
   if (typeof window === "undefined") return null;
   const email = sessionStorage.getItem(PENDING_EMAIL_KEY);
-  const session = sessionStorage.getItem(PENDING_SESSION_KEY);
-  if (!email || !session) return null;
+  const session = sessionStorage.getItem(PENDING_SESSION_KEY) ?? "";
+  const challengeRaw = sessionStorage.getItem(PENDING_CHALLENGE_KEY);
+  const challenge: PendingChallenge = challengeRaw === "CONFIRM_SIGN_UP" ? "CONFIRM_SIGN_UP" : "EMAIL_OTP";
+  // Sign-up confirmation starts before any Cognito auth session exists.
+  if (!email || (!session && challenge !== "CONFIRM_SIGN_UP")) return null;
   const roleRaw = sessionStorage.getItem(PENDING_ROLE_KEY);
   const role = roleRaw === "STUDENT" || roleRaw === "TPO" || roleRaw === "RECRUITER" ? roleRaw : undefined;
-  return { email, session, role };
+  return { email, session, role, challenge };
 }
 
 export function storeLocalPendingAuth(pending: LocalPendingAuth) {
@@ -396,13 +555,16 @@ export function signOut() {
 }
 
 export function friendlyAuthError(err: unknown): string {
-  const code = (err as { code?: string })?.code ?? "";
+  const code = errorCode(err);
   const message = err instanceof Error ? err.message : "Something went wrong";
   if (code.includes("CodeMismatch")) return "The code you entered is incorrect. Please try again.";
   if (code.includes("ExpiredCode") || code.includes("SessionExpired")) return "The code has expired. Please request a new one.";
   if (code.includes("NotAuthorized")) return "Sign-in was not authorized. Please try again.";
   if (code.includes("TooManyRequests") || code.includes("LimitExceeded")) return "Too many attempts. Please wait a moment and try again.";
   if (code.includes("UserNotFound")) return "No account found for this email.";
+  if (code.includes("UserNotConfirmed")) return "Your email is not verified yet. Enter the confirmation code we emailed you.";
+  if (code.includes("UsernameExists") || code.includes("AliasExists")) return "An account already exists for this email. Sign in instead.";
+  if (code.includes("InvalidPassword")) return "Sign-up was rejected by the password policy. Contact the placement office.";
   if (code.includes("InvalidParameter")) return "Invalid input. Please check your email and try again.";
   return message;
 }

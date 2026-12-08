@@ -1,4 +1,5 @@
 import { CognitoJwtVerifier, type JwtVerifier } from "../auth/jwt";
+import { CognitoUserInfoResolver, type UserEmailResolver } from "../auth/cognito-user-info";
 import { createDynamoDbDocumentClient } from "../db/dynamodb";
 import { DynamoDbEntityStore, type EntityStore } from "../db/entity-store";
 import {
@@ -44,6 +45,7 @@ export interface CoreServices {
   realtime: RealtimePublisher;
   placement: PlacementService;
   payments: PaymentService;
+  userInfo: UserEmailResolver;
   createVerifier: () => JwtVerifier;
 }
 
@@ -100,6 +102,7 @@ export function createCoreServices(env: NodeJS.ProcessEnv = process.env): CoreSe
     realtime,
     placement,
     payments,
+    userInfo: new CognitoUserInfoResolver(config.cognitoRegion),
     createVerifier: () => new CognitoJwtVerifier(config),
   };
 }

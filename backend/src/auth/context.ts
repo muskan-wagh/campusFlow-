@@ -9,6 +9,12 @@ export interface AuthenticatedIdentity {
   clientId?: string;
   groups: string[];
   rawClaims: Record<string, unknown>;
+  /**
+   * The already-verified access token, kept only so the backend can call
+   * Cognito GetUser for attributes the access token does not carry (email).
+   * Never log or persist this value.
+   */
+  accessToken?: string;
 }
 
 export interface RequestUser {

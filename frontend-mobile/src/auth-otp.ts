@@ -9,7 +9,27 @@ export type InitiateAuthResponse = {
   Session?: string;
   ChallengeName?: string;
   AvailableChallenges?: string[];
+  AuthenticationResult?: CognitoAuthenticationResult;
 };
+
+export type SignUpResponse = {
+  UserConfirmed?: boolean;
+  UserSub?: string;
+  Session?: string;
+  CodeDeliveryDetails?: { AttributeName?: string; DeliveryMedium?: string; Destination?: string };
+};
+
+/** Challenge the pending sign-in is waiting on. */
+export type PendingChallenge = "EMAIL_OTP" | "CONFIRM_SIGN_UP";
+
+export type StartEmailOtpResult = {
+  session: string;
+  challenge: PendingChallenge;
+  /** Masked destination Cognito reported for the code it sent. */
+  destination?: string;
+};
+
+export type ConfirmSignUpResult = { next: "signed-in" } | { next: "email-otp"; session: string };
 
 export type CognitoAuthenticationResult = {
   AccessToken?: string;
@@ -42,6 +62,34 @@ export function signUpPayload(email: string, password: string, clientId: string)
   };
 }
 
+export function confirmSignUpPayload(email: string, code: string, clientId: string) {
+  return {
+    ClientId: clientId,
+    Username: email.trim().toLowerCase(),
+    ConfirmationCode: code.trim(),
+  };
+}
+
+export function resendConfirmationCodePayload(email: string, clientId: string) {
+  return { ClientId: clientId, Username: email.trim().toLowerCase() };
+}
+
+/** Starts USER_AUTH with a ConfirmSignUp session (no second code needed). */
+export function initiateAuthWithSessionPayload(session: string, clientId: string) {
+  return { AuthFlow: "USER_AUTH", ClientId: clientId, Session: session };
+}
+
+export function parseSignUp(data: SignUpResponse): { userConfirmed: boolean; destination?: string } {
+  return {
+    userConfirmed: Boolean(data.UserConfirmed),
+    destination: data.CodeDeliveryDetails?.Destination,
+  };
+}
+
+export function isUserNotConfirmed(err: unknown): boolean {
+  return String((err as { code?: string } | null)?.code ?? "").includes("UserNotConfirmed");
+}
+
 export function respondToChallengePayload(email: string, session: string, code: string, clientId: string) {
   return {
     ClientId: clientId,
@@ -60,11 +108,11 @@ export function refreshAuthPayload(refreshToken: string, clientId: string) {
 }
 
 export function parseInitiateAuth(data: InitiateAuthResponse): { session: string; challenge: string } {
-  if (!data.Session) {
-    throw new Error("No auth session returned. Check Cognito USER_AUTH/EMAIL_OTP configuration.");
-  }
+  // A session-less response is Cognito's simulated challenge for an unknown
+  // email when PreventUserExistenceErrors is enabled. Callers must detect it
+  // and self-register the user; no email is delivered for a simulated challenge.
   return {
-    session: data.Session,
+    session: data.Session ?? "",
     challenge: data.ChallengeName ?? data.AvailableChallenges?.[0] ?? "EMAIL_OTP",
   };
 }
@@ -106,5 +154,8 @@ export function friendlyAuthError(err: unknown): string {
   if (code.includes("NotAuthorized")) return "Sign-in was not authorized. Please try again.";
   if (code.includes("TooManyRequests") || code.includes("LimitExceeded")) return "Too many attempts. Please wait and try again.";
   if (code.includes("UserNotFound")) return "No account found for this email.";
+  if (code.includes("UserNotConfirmed")) return "Your email is not verified yet. Enter the confirmation code we emailed you.";
+  if (code.includes("UsernameExists") || code.includes("AliasExists")) return "An account already exists for this email. Sign in instead.";
+  if (code.includes("InvalidPassword")) return "Sign-up was rejected by the password policy. Contact the placement office.";
   return message;
 }

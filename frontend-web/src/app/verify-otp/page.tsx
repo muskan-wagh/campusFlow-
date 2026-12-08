@@ -8,15 +8,17 @@ import { Alert } from "@/components/ui";
 import {
   confirmEmailOtp,
   confirmLocalOtp,
+  confirmSignUpAndSignIn,
   friendlyAuthError,
   getLocalPendingAuth,
   getPendingAuth,
   isCognitoConfigured,
-  startEmailOtpSignIn,
+  resendVerificationCode,
   startLocalOtpSignIn,
   storeLocalPendingAuth,
   storePendingAuth,
   type LocalPendingAuth,
+  type PendingChallenge,
 } from "@/lib/auth";
 import { getMe, validateRole } from "@/lib/api";
 import { roleHomePath, type UserRole } from "@/lib/roles";
@@ -29,12 +31,16 @@ export default function VerifyOtpPage() {
   );
   const [email] = useState(() => localPending?.email ?? pending?.email ?? "");
   const [session, setSession] = useState(pending?.session ?? "");
+  const [challenge, setChallenge] = useState<PendingChallenge>(pending?.challenge ?? "EMAIL_OTP");
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const isLocal = Boolean(localPending);
+  // A self-registered Cognito user is UNCONFIRMED until the emailed sign-up
+  // code is submitted; only then can an EMAIL_OTP sign-in challenge start.
+  const isConfirmSignUp = !isLocal && challenge === "CONFIRM_SIGN_UP";
   // The role chosen on the sign-in screen. Only a claim until the backend
   // validates it against the server-side account role.
   const selectedRole: UserRole | null = localPending?.role ?? pending?.role ?? null;
@@ -66,6 +72,18 @@ export default function VerifyOtpPage() {
     try {
       if (isLocal) {
         await confirmLocalOtp(email, code);
+      } else if (isConfirmSignUp) {
+        const result = await confirmSignUpAndSignIn(email, code);
+        if (result.next === "email-otp") {
+          // Confirmed, but Cognito did not return a sign-in session: it sent a
+          // fresh EMAIL_OTP code instead. Stay on this page for that code.
+          setSession(result.session);
+          setChallenge("EMAIL_OTP");
+          storePendingAuth(email, result.session, selectedRole ?? undefined, "EMAIL_OTP");
+          setCode("");
+          setInfo("Email verified. We sent a sign-in code to your inbox - enter it to continue.");
+          return;
+        }
       } else {
         await confirmEmailOtp(email, session, code);
       }
@@ -95,10 +113,17 @@ export default function VerifyOtpPage() {
         storeLocalPendingAuth(next);
         setInfo(`A new local code is ready: ${next.devCode}`);
       } else {
-        const next = await startEmailOtpSignIn(email);
-        setSession(next.session);
-        storePendingAuth(email, next.session, selectedRole ?? undefined);
-        setInfo("A new code is on its way to your inbox.");
+        // Resend is challenge-aware: a confirmation code is resent while the
+        // account is unconfirmed, otherwise a fresh sign-in OTP is requested.
+        const next = await resendVerificationCode(email);
+        if (next.challenge === "EMAIL_OTP") {
+          setSession(next.session);
+          setChallenge("EMAIL_OTP");
+          storePendingAuth(email, next.session, selectedRole ?? undefined, "EMAIL_OTP");
+          setInfo("A new code is on its way to your inbox.");
+        } else {
+          setInfo(`A new confirmation code is on its way${next.destination ? ` to ${next.destination}` : ""}.`);
+        }
       }
     } catch (err) {
       setError(friendlyAuthError(err));
@@ -137,12 +162,17 @@ export default function VerifyOtpPage() {
           <Link href="/login" className="auth-back">
             <Icon name="chevron-left" size={15} /> Change email
           </Link>
-          <h2>{isLocal ? "Local OTP" : "Check your inbox"}</h2>
+          <h2>{isLocal ? "Local OTP" : isConfirmSignUp ? "Confirm your email" : "Check your inbox"}</h2>
           <p>
             {isLocal ? (
               <>
                 Local development mode for <strong>{email || "your email"}</strong>. Use the code below
                 or check the backend terminal — no email is sent.
+              </>
+            ) : isConfirmSignUp ? (
+              <>
+                Your account was created. Enter the confirmation code we emailed to{" "}
+                <strong>{email || "your email"}</strong> to activate it.
               </>
             ) : (
               <>
@@ -164,7 +194,7 @@ export default function VerifyOtpPage() {
           <form className="auth-form" onSubmit={onSubmit}>
             <div className="field">
               <label className="label" htmlFor="code">
-                One-time code
+                {isConfirmSignUp ? "Confirmation code" : "One-time code"}
               </label>
               <input
                 id="code"
@@ -184,18 +214,26 @@ export default function VerifyOtpPage() {
             ) : null}
             {info ? <Alert tone="success">{info}</Alert> : null}
             <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-              {loading ? "Verifying…" : "Verify and continue"}
+              {loading ? "Verifying…" : isConfirmSignUp ? "Confirm email" : "Verify and continue"}
             </button>
           </form>
           <div className="row" style={{ marginTop: 14 }}>
             <button type="button" className="btn btn-secondary btn-sm" onClick={onResend} disabled={resending}>
-              {resending ? "Resending…" : isLocal ? "Generate new local code" : "Resend code"}
+              {resending
+                ? "Resending…"
+                : isLocal
+                  ? "Generate new local code"
+                  : isConfirmSignUp
+                    ? "Resend confirmation code"
+                    : "Resend code"}
             </button>
           </div>
           <p className="auth-footer-note">
             {isLocal
               ? "This local OTP is for development only. It never works in a deployed environment."
-              : "Didn't receive it? Check your spam folder, or resend a fresh code."}
+              : isConfirmSignUp
+                ? "The confirmation code expires. If it expired, resend a fresh one."
+                : "Didn't receive it? Check your spam folder, or resend a fresh code."}
           </p>
         </div>
       </section>

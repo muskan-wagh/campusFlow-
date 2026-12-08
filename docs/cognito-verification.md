@@ -39,9 +39,23 @@ rejected. Leave it alone unless a cleanup is approved.
   - `RespondToAuthChallenge` with `ChallengeName: EMAIL_OTP`, `EMAIL_OTP_CODE`
   - `InitiateAuth` with `AuthFlow: REFRESH_TOKEN_AUTH` when the access token is
     close to expiry (web/mobile `getValidAccessToken`)
-- If Cognito reports `UserNotFoundException`, the client calls `SignUp` and
-  retries the OTP challenge (self-registration; the backend maps a user without
-  a role group to `STUDENT`).
+- If Cognito reports `UserNotFoundException`, the client calls `SignUp`
+  (self-registration; the backend maps a user without a role group to
+  `STUDENT`). Self-registered users are `UNCONFIRMED`, so the app then asks for
+  the confirmation code Cognito emailed and calls `ConfirmSignUp`; the
+  confirmation session is exchanged for tokens with `InitiateAuth`
+  (`USER_AUTH` + `Session`), or a fresh `EMAIL_OTP` challenge is requested when
+  no session is returned. An already-existing unconfirmed account gets a new
+  confirmation code via `ResendConfirmationCode`.
+- **New users must be self-registered before an OTP can be sent.** When the app
+  client has `PreventUserExistenceErrors=ENABLED` (the console default),
+  `InitiateAuth` with `USER_AUTH` answers an unknown email with a *simulated*
+  challenge that has no `Session` — no account is created and no email is sent.
+  The web/mobile clients treat a session-less response exactly like
+  `UserNotFoundException` and self-register the user first. The "Resend code"
+  button is also challenge-aware: it resends a sign-up confirmation code while
+  the account is unconfirmed and requests a fresh EMAIL_OTP challenge once the
+  account is confirmed.
 - The backend (`backend/src/auth/jwt.ts`) verifies the token against the pool
   JWKS, pins the issuer, checks `token_use`, allows only the two client ids and
   reads roles exclusively from `cognito:groups`.
@@ -50,6 +64,17 @@ rejected. Leave it alone unless a cleanup is approved.
   `muskanwagh1608@gmail.com` (`EmailSendingAccount=DEVELOPER`, `From` and
   `Reply-To` set to that address). The Cognito email service-linked role was
   created automatically; verified by 5 SES sends during OTP testing.
+
+## Console permission warnings (harmless for email OTP)
+
+The Cognito console's **Authentication methods** page shows
+"Failed to get AWS End User Messaging SMS account attributes" and
+"Failed to get SNS sandbox status for account" when the signed-in IAM identity
+lacks `sms-voice:DescribeAccountAttributes` and
+`sns:GetSMSSandboxAccountStatus` (both are read-only and included in the
+`AmazonCognitoPowerUser` managed policy). These calls only render SMS settings;
+email OTP sign-in does not use them. Grant those two read actions only if the
+console warnings need to disappear - no SMS configuration is required.
 
 ## Known gaps
 
@@ -60,7 +85,11 @@ rejected. Leave it alone unless a cleanup is approved.
   (there is no in-app group-management API).
 - SES is still in the sandbox: OTP email reaches only verified recipients
   (currently `muskanwagh1608@gmail.com`), with a 200/day, 1/second quota.
-  Request SES production access before onboarding real users.
+  This is why a new user's email never receives a code while a sign-in as
+  `muskanwagh1608@gmail.com` works. Request SES production access (or verify
+  every test recipient) before onboarding real users. The app code fix above
+  only creates the user reliably; it cannot make SES deliver to unverified
+  inboxes.
 - Access/id tokens are not revoked on logout (the client only clears local
   tokens); they stay valid until expiry (~1 hour).
 

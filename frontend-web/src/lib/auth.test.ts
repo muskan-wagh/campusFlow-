@@ -3,6 +3,7 @@ import {
   clearPendingAuth,
   confirmEmailOtp,
   confirmLocalOtp,
+  confirmSignUpAndSignIn,
   friendlyAuthError,
   getCognitoConfig,
   getLocalPendingAuth,
@@ -79,24 +80,127 @@ describe("email OTP sign-in", () => {
     });
   });
 
-  it("self-registers a new user then retries the OTP challenge", async () => {
+  it("self-registers a new user on UserNotFoundException and asks for the sign-up code", async () => {
     if (!globalThis.crypto?.randomUUID) {
       vi.stubGlobal("crypto", { randomUUID: () => "00000000-0000-4000-8000-000000000000" });
     }
     const fetch = fetchMock()
       .mockResolvedValueOnce(jsonResponse({ __type: "UserNotFoundException", message: "User not found" }, false))
-      .mockResolvedValueOnce(jsonResponse({ UserConfirmed: false, UserSub: "sub-new" }))
-      .mockResolvedValueOnce(jsonResponse({ Session: "s2", ChallengeName: "EMAIL_OTP" }));
+      .mockResolvedValueOnce(
+        jsonResponse({
+          UserConfirmed: false,
+          UserSub: "sub-new",
+          Session: "signup-session",
+          CodeDeliveryDetails: { AttributeName: "email", DeliveryMedium: "EMAIL", Destination: "n***@e***" },
+        }),
+      );
 
-    await expect(startEmailOtpSignIn("new@example.edu")).resolves.toEqual({ session: "s2", challenge: "EMAIL_OTP" });
+    await expect(startEmailOtpSignIn("new@example.edu")).resolves.toEqual({
+      session: "",
+      challenge: "CONFIRM_SIGN_UP",
+      destination: "n***@e***",
+    });
 
-    expect(fetch).toHaveBeenCalledTimes(3);
+    // No InitiateAuth retry: an UNCONFIRMED user cannot start an OTP challenge.
+    expect(fetch).toHaveBeenCalledTimes(2);
     const signUpInit = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
     expect(signUpInit.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.SignUp");
     expect(JSON.parse(String(signUpInit.body))).toMatchObject({
       ClientId: CLIENT,
       Username: "new@example.edu",
       UserAttributes: [{ Name: "email", Value: "new@example.edu" }],
+    });
+  });
+
+  it("self-registers when PreventUserExistenceErrors returns a simulated challenge without a session", async () => {
+    if (!globalThis.crypto?.randomUUID) {
+      vi.stubGlobal("crypto", { randomUUID: () => "00000000-0000-4000-8000-000000000000" });
+    }
+    const fetch = fetchMock()
+      .mockResolvedValueOnce(jsonResponse({ ChallengeName: "EMAIL_OTP" }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          UserConfirmed: false,
+          UserSub: "sub-new",
+          CodeDeliveryDetails: { AttributeName: "email", DeliveryMedium: "EMAIL", Destination: "n***@e***" },
+        }),
+      );
+
+    await expect(startEmailOtpSignIn("new@example.edu")).resolves.toEqual({
+      session: "",
+      challenge: "CONFIRM_SIGN_UP",
+      destination: "n***@e***",
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const signUpInit = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
+    expect(signUpInit.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.SignUp");
+  });
+
+  it("asks for the confirmation code when an existing account is unconfirmed", async () => {
+    const fetch = fetchMock()
+      .mockResolvedValueOnce(
+        jsonResponse({ __type: "UserNotConfirmedException", message: "User is not confirmed." }, false),
+      )
+      .mockResolvedValueOnce(jsonResponse({ CodeDeliveryDetails: { Destination: "u***@e***" } }));
+
+    await expect(startEmailOtpSignIn("unconfirmed@example.edu")).resolves.toEqual({
+      session: "",
+      challenge: "CONFIRM_SIGN_UP",
+      destination: "u***@e***",
+    });
+
+    const init = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
+    expect(init.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.ResendConfirmationCode");
+    expect(JSON.parse(String(init.body))).toEqual({ ClientId: CLIENT, Username: "unconfirmed@example.edu" });
+  });
+
+  it("exchanges the sign-up confirmation session for tokens", async () => {
+    const fetch = fetchMock()
+      .mockResolvedValueOnce(jsonResponse({ Session: "confirm-session" }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          AuthenticationResult: { AccessToken: "access", IdToken: "id", RefreshToken: "refresh", ExpiresIn: 3600 },
+        }),
+      );
+
+    await expect(confirmSignUpAndSignIn("new@example.edu", " 123456 ")).resolves.toEqual({
+      next: "signed-in",
+    });
+
+    const confirmInit = fetch.mock.calls[0][1] as RequestInit & { headers: Record<string, string> };
+    expect(confirmInit.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.ConfirmSignUp");
+    expect(JSON.parse(String(confirmInit.body))).toEqual({
+      ClientId: CLIENT,
+      Username: "new@example.edu",
+      ConfirmationCode: "123456",
+    });
+
+    const initiateInit = fetch.mock.calls[1][1] as RequestInit & { headers: Record<string, string> };
+    expect(initiateInit.headers["X-Amz-Target"]).toBe("AWSCognitoIdentityProviderService.InitiateAuth");
+    expect(JSON.parse(String(initiateInit.body))).toEqual({
+      AuthFlow: "USER_AUTH",
+      ClientId: CLIENT,
+      Session: "confirm-session",
+    });
+    expect(getTokens()?.accessToken).toBe("access");
+    expect(getPendingAuth()).toBeNull();
+  });
+
+  it("requests a fresh OTP when confirmation returns no sign-in session", async () => {
+    const fetch = fetchMock()
+      .mockResolvedValueOnce(jsonResponse({}))
+      .mockResolvedValueOnce(jsonResponse({ Session: "otp-session", ChallengeName: "EMAIL_OTP" }));
+
+    await expect(confirmSignUpAndSignIn("new@example.edu", "123456")).resolves.toEqual({
+      next: "email-otp",
+      session: "otp-session",
+    });
+
+    const initiateInit = fetch.mock.calls[1][1] as RequestInit;
+    expect(JSON.parse(String(initiateInit.body))).toMatchObject({
+      AuthFlow: "USER_AUTH",
+      AuthParameters: { USERNAME: "new@example.edu", PREFERRED_CHALLENGE: "EMAIL_OTP" },
     });
   });
 
@@ -201,6 +305,18 @@ describe("local OTP fallback", () => {
 });
 
 describe("session lifecycle", () => {
+  it("keeps the pending challenge, including a session-less sign-up confirmation", () => {
+    storePendingAuth("new@example.edu", "", "STUDENT", "CONFIRM_SIGN_UP");
+    expect(getPendingAuth()).toEqual({
+      email: "new@example.edu",
+      session: "",
+      role: "STUDENT",
+      challenge: "CONFIRM_SIGN_UP",
+    });
+    storePendingAuth("student@example.edu", "s1");
+    expect(getPendingAuth()).toMatchObject({ session: "s1", challenge: "EMAIL_OTP" });
+  });
+
   it("signs out locally by clearing tokens and pending auth", () => {
     storeTokens({ accessToken: "a", idToken: "i", expiresAt: Date.now() + 60_000 });
     storePendingAuth("student@example.edu", "s1");
