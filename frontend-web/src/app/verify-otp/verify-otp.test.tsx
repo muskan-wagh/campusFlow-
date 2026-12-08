@@ -64,9 +64,11 @@ for (const role of ["STUDENT", "RECRUITER", "TPO"] as const) {
   });
 }
 
-it("shows an error and does not redirect when the backend rejects the selected role", async () => {
+it("routes to the server role when the selected role does not match the account", async () => {
+  // A self-registered account is STUDENT even if the user picked TPO.
   authMocks.getPendingAuth.mockReturnValue({ email: "person@college.edu", session: "s1", role: "TPO" });
-  apiMocks.validateRole.mockRejectedValue(new Error("Selected role does not match your account role"));
+  apiMocks.getMe.mockResolvedValue({ user: { role: "STUDENT" } });
+  apiMocks.validateRole.mockResolvedValue({ ok: true, role: "STUDENT" });
 
   const user = userEvent.setup();
   render(<VerifyOtpPage />);
@@ -74,7 +76,8 @@ it("shows an error and does not redirect when the backend rejects the selected r
   await user.type(screen.getByLabelText(/One-time code/i), "123456");
   await user.click(screen.getByRole("button", { name: /Verify and continue/i }));
 
-  expect(await screen.findByText(/Selected role does not match/i)).toBeInTheDocument();
+  expect(apiMocks.validateRole).toHaveBeenCalledWith("STUDENT");
+  expect(replace).toHaveBeenCalledWith("/dashboard/student");
   expect(replace).not.toHaveBeenCalledWith("/dashboard/tpo");
 });
 

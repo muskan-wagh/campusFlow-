@@ -87,13 +87,14 @@ export default function VerifyOtpPage() {
       } else {
         await confirmEmailOtp(email, session, code);
       }
-      // Backend validation of the selected role (not just frontend selection):
-      // rejects unknown roles and any mismatch with the server-side account
-      // role. Permissions are then enforced per request by the backend (RBAC).
-      const validated = await validateRole(selectedRole);
+      // The account role comes from the server, never from the dropdown. A
+      // self-registered account is always STUDENT; selecting TPO/Recruiter at
+      // sign-in is only a claim and must not lock a legitimate user out. Read
+      // the authoritative role from /me, validate that known role with the
+      // backend, and route to its dashboard. Permissions stay server-enforced.
       const me = await getMe();
-      const role = me.user.role ?? validated.role;
-      // Redirect to the dashboard matching the (validated) selected role.
+      const role = me.user.role;
+      await validateRole(role);
       router.replace(roleHomePath(role));
     } catch (err) {
       setError(friendlyAuthError(err));

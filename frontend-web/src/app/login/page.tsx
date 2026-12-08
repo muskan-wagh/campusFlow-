@@ -209,8 +209,8 @@ export default function LoginPage() {
                 </button>
               </form>
               <p className="auth-footer-note">
-                Students can sign in with their email. TPO and recruiter accounts are provisioned by the
-                placement office. Your selected role is verified against your account on the server.
+                New accounts are created as Students. Select TPO or Recruiter only if the placement office
+                already provisioned your account — your role is verified by the server after sign-in.
               </p>
             </>
           ) : null}
