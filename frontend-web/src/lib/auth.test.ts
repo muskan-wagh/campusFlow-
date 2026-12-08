@@ -182,6 +182,29 @@ describe("email OTP sign-in", () => {
     });
   });
 
+  it("starts a real sign-in when the account was already confirmed", async () => {
+    const fetch = fetchMock()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { __type: "NotAuthorizedException", message: "User cannot be confirmed. Current status is CONFIRMED" },
+          false,
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse({ Session: "otp-session", ChallengeName: "EMAIL_OTP" }));
+
+    await expect(confirmSignUpAndSignIn("new@example.edu", "123456")).resolves.toEqual({
+      next: "email-otp",
+      session: "otp-session",
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const initiateInit = fetch.mock.calls[1][1] as RequestInit;
+    expect(JSON.parse(String(initiateInit.body))).toMatchObject({
+      AuthFlow: "USER_AUTH",
+      AuthParameters: { USERNAME: "new@example.edu", PREFERRED_CHALLENGE: "EMAIL_OTP" },
+    });
+  });
+
   it("does not self-register on other Cognito errors", async () => {
     const fetch = fetchMock().mockResolvedValue(
       jsonResponse({ __type: "NotAuthorizedException", message: "Not authorized" }, false),

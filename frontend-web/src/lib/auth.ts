@@ -388,11 +388,27 @@ export async function confirmSignUpAndSignIn(
   // short auth-session duration while the emailed code stays valid, and a
   // stale session would make a valid code fail. ConfirmSignUp is sufficient
   // with the code alone and returns its own session for automatic sign-in.
-  const confirmed = await cognitoRequest<{ Session?: string }>("ConfirmSignUp", {
-    ClientId: clientId,
-    Username: normalized,
-    ConfirmationCode: code.trim(),
-  });
+  let confirmed: { Session?: string };
+  try {
+    confirmed = await cognitoRequest<{ Session?: string }>("ConfirmSignUp", {
+      ClientId: clientId,
+      Username: normalized,
+      ConfirmationCode: code.trim(),
+    });
+  } catch (err) {
+    // The account may already be confirmed (e.g. the code was used in another
+    // tab, or the user re-submitted after a successful confirmation). That is
+    // not a sign-in failure: start a real sign-in challenge instead of showing
+    // a misleading "not authorized" error.
+    const codeName = errorCode(err);
+    const message = err instanceof Error ? err.message : "";
+    if (codeName.includes("NotAuthorized") && /already confirmed|current status is confirmed/i.test(message)) {
+      const otp = await initiateEmailOtp(normalized, clientId);
+      if (!otp.session) throw new Error("Could not start the sign-in challenge. Please try again.");
+      return { next: "email-otp", session: otp.session };
+    }
+    throw err;
+  }
 
   if (confirmed.Session) {
     const auth = await cognitoRequest<InitiateAuthResponse>("InitiateAuth", {

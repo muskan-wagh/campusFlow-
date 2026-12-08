@@ -160,10 +160,24 @@ export async function confirmSignUpAndSignIn(email: string, code: string): Promi
   const normalized = email.trim().toLowerCase();
   // The SignUp session is not replayed: it expires quickly while the emailed
   // code stays valid, and ConfirmSignUp is sufficient with the code alone.
-  const confirmed = await cognitoRequest<{ Session?: string }>(
-    "ConfirmSignUp",
-    confirmSignUpPayload(normalized, code, clientId),
-  );
+  let confirmed: { Session?: string };
+  try {
+    confirmed = await cognitoRequest<{ Session?: string }>(
+      "ConfirmSignUp",
+      confirmSignUpPayload(normalized, code, clientId),
+    );
+  } catch (err) {
+    // Already confirmed (code used elsewhere or re-submitted): the right
+    // recovery is a fresh sign-in challenge, not a "not authorized" error.
+    const errCode = String((err as { code?: string } | null)?.code ?? "");
+    const message = err instanceof Error ? err.message : "";
+    if (errCode.includes("NotAuthorized") && /already confirmed|current status is confirmed/i.test(message)) {
+      const otp = await initiateEmailOtp(normalized);
+      if (!otp.session) throw new Error("Could not start the sign-in challenge. Please try again.");
+      return { next: "email-otp", session: otp.session };
+    }
+    throw err;
+  }
 
   if (confirmed.Session) {
     const auth = await cognitoRequest<Parameters<typeof parseAuthResult>[0] & { Session?: string }>(

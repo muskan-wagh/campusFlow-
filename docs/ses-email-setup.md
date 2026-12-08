@@ -1,11 +1,13 @@
 # SES email notifications - preparation and manual setup
 
-> Status (updated 2026-12-05): the SES identity `muskanwagh1608@gmail.com` is
-> verified and Cognito email OTP now uses it (`EmailSendingAccount=DEVELOPER`,
-> `From`/`Reply-To` = that address). The Cognito email service-linked role was
-> created automatically. The backend notification path below is still disabled
-> (`EMAIL_ENABLED=false`, no IAM permission attached) — only OTP delivery was
-> requested. SES remains in the sandbox (verified recipients only, 200/day).
+> Status (updated 2026-12-08): Cognito OTP email was switched back to
+> `EmailSendingAccount=COGNITO_DEFAULT` so any new user receives a code — the
+> SES sandbox (`ProductionAccessEnabled=false`) only delivered to verified
+> identities such as `muskanwagh1608@gmail.com` and
+> `noreplayhirestack@gmail.com`. The backend notification path below remains
+> disabled (`EMAIL_ENABLED=false`, no IAM permission attached). Rollback
+> snapshot of the `DEVELOPER` config:
+> `/tmp/opencode/campusflow-userpool-before-2026-12-08.json`.
 
 Region: **`ap-southeast-2` (Sydney)** for the SES identity and the backend.
 

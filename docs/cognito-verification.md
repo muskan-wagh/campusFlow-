@@ -20,7 +20,7 @@ Existing resources (do not recreate):
 | Email verification | Auto-verified |
 | Self-registration | Enabled (`AllowAdminCreateUserOnly: false`) |
 | MFA | Off |
-| Email sender | `DEVELOPER` — SES identity `muskanwagh1608@gmail.com` (since 2026-12-05) |
+| Email sender | `COGNITO_DEFAULT` (since 2026-12-08; previously `DEVELOPER` via SES) |
 | Deletion protection | Active |
 | Groups | `STUDENT`, `TPO`, `RECRUITER` |
 | Users | **0** |
@@ -62,10 +62,13 @@ rejected. Leave it alone unless a cleanup is approved.
   JWKS, pins the issuer, checks `token_use`, allows only the two client ids and
   reads roles exclusively from `cognito:groups`.
 - There is no hosted UI/OAuth redirect, so callback URLs are not required today.
-- Cognito delivers the OTP email through the verified SES identity
-  `muskanwagh1608@gmail.com` (`EmailSendingAccount=DEVELOPER`, `From` and
-  `Reply-To` set to that address). The Cognito email service-linked role was
-  created automatically; verified by 5 SES sends during OTP testing.
+- Cognito delivers OTP email with `EmailSendingAccount=COGNITO_DEFAULT`
+  (changed 2026-12-08). SES was in the sandbox, so a `DEVELOPER` identity could
+  only send to verified recipients and real new users never got a code.
+  Cognito's default sender works for any recipient (about 50 emails/day).
+  Previous config (rollback snapshot:
+  `/tmp/opencode/campusflow-userpool-before-2026-12-08.json`) used
+  `muskanwagh1608@gmail.com` as the SES sender.
 
 ## Console permission warnings (harmless for email OTP)
 
@@ -85,14 +88,12 @@ console warnings need to disappear - no SMS configuration is required.
   never submitted back to Cognito.
 - The TPO/RECRUITER groups must be assigned manually in the Cognito console
   (there is no in-app group-management API).
-- SES is still in the sandbox (`ProductionAccessEnabled=false`): OTP email
-  reaches only verified recipients, with a 200/day, 1/second quota. Verified
-  identities: `muskanwagh1608@gmail.com`, `noreplayhirestack@gmail.com`.
-  This is why a new user's email never receives a code while a sign-in as
-  `muskanwagh1608@gmail.com` works. Request SES production access (or verify
-  every test recipient) before onboarding real users. The app code fix above
-  only creates the user reliably; it cannot make SES deliver to unverified
-  inboxes.
+- OTP email now uses `COGNITO_DEFAULT` so arbitrary new recipients get codes
+  (about 50/day). SES itself remains in the sandbox (`ProductionAccessEnabled=
+  false`) and is only used by the separate, disabled notification path.
+  Verified SES identities (not needed for OTP): `muskanwagh1608@gmail.com`,
+  `noreplayhirestack@gmail.com`. Request SES production access before enabling
+  backend email notifications for real users.
 - Access/id tokens are not revoked on logout (the client only clears local
   tokens); they stay valid until expiry (~1 hour).
 
