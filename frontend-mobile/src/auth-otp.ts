@@ -75,8 +75,15 @@ export function resendConfirmationCodePayload(email: string, clientId: string) {
 }
 
 /** Starts USER_AUTH with a ConfirmSignUp session (no second code needed). */
-export function initiateAuthWithSessionPayload(session: string, clientId: string) {
-  return { AuthFlow: "USER_AUTH", ClientId: clientId, Session: session };
+export function initiateAuthWithSessionPayload(session: string, clientId: string, email: string) {
+  // AuthParameters is mandatory on InitiateAuth, even with a confirmation
+  // session; otherwise Cognito returns InvalidParameterException.
+  return {
+    AuthFlow: "USER_AUTH",
+    ClientId: clientId,
+    Session: session,
+    AuthParameters: { USERNAME: email.trim().toLowerCase() },
+  };
 }
 
 export function parseSignUp(data: SignUpResponse): { userConfirmed: boolean; destination?: string } {

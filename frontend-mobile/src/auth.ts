@@ -182,7 +182,7 @@ export async function confirmSignUpAndSignIn(email: string, code: string): Promi
   if (confirmed.Session) {
     const auth = await cognitoRequest<Parameters<typeof parseAuthResult>[0] & { Session?: string }>(
       "InitiateAuth",
-      initiateAuthWithSessionPayload(confirmed.Session, clientId),
+      initiateAuthWithSessionPayload(confirmed.Session, clientId, normalized),
     );
     if (auth.AuthenticationResult) {
       const tokens: AuthTokens = { ...parseAuthResult(auth), mode: "cognito", email: normalized };

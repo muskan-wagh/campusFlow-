@@ -115,11 +115,12 @@ test("resendConfirmationCodePayload targets the normalized email", () => {
   });
 });
 
-test("initiateAuthWithSessionPayload uses USER_AUTH with the confirmation session", () => {
-  assert.deepEqual(initiateAuthWithSessionPayload("confirm-session", CLIENT), {
+test("initiateAuthWithSessionPayload includes the mandatory AuthParameters", () => {
+  assert.deepEqual(initiateAuthWithSessionPayload("confirm-session", CLIENT, " Student@Example.edu "), {
     AuthFlow: "USER_AUTH",
     ClientId: CLIENT,
     Session: "confirm-session",
+    AuthParameters: { USERNAME: "student@example.edu" },
   });
 });
 

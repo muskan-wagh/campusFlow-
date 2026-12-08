@@ -415,6 +415,10 @@ export async function confirmSignUpAndSignIn(
       AuthFlow: "USER_AUTH",
       ClientId: clientId,
       Session: confirmed.Session,
+      // Cognito requires AuthParameters even when continuing a confirmation
+      // session; omitting it fails with InvalidParameterException (shown to
+      // the user as "Invalid input. Please check your email and try again.").
+      AuthParameters: { USERNAME: normalized },
     });
     if (auth.AuthenticationResult) {
       storeTokens(tokensFromAuthResult(auth.AuthenticationResult));

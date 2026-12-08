@@ -160,6 +160,7 @@ describe("email OTP sign-in", () => {
       AuthFlow: "USER_AUTH",
       ClientId: CLIENT,
       Session: "confirm-session",
+      AuthParameters: { USERNAME: "new@example.edu" },
     });
     expect(getTokens()?.accessToken).toBe("access");
     expect(getPendingAuth()).toBeNull();
