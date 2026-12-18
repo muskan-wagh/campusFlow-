@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { Icon } from "@/components/icon";
-import { CurrentYear } from "@/components/current-year";
-import { ThemeToggle } from "@/components/theme";
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 const FEATURES = [
   {
@@ -38,7 +37,6 @@ export default function Home() {
         <nav className="marketing-nav-links" aria-label="Main navigation">
           <a href="#platform">Platform</a>
           <a href="#roles">For every role</a>
-          <ThemeToggle />
           <Link href="/signup" className="btn btn-secondary btn-sm">
             Sign up
           </Link>
@@ -200,7 +198,7 @@ export default function Home() {
 
       <footer className="landing-footer">
         <div className="landing-footer-inner">
-          <span>© <Suspense fallback={null}><CurrentYear /></Suspense> CampusFlow</span>
+          <span>© {CURRENT_YEAR} CampusFlow</span>
           <span>Secure, role-aware campus placement management.</span>
         </div>
       </footer>

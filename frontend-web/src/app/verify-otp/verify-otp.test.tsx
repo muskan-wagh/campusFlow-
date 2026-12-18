@@ -9,15 +9,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace }
 
 const authMocks = vi.hoisted(() => ({
   confirmEmailOtp: vi.fn(),
-  confirmLocalOtp: vi.fn(),
   confirmSignUpAndSignIn: vi.fn(),
-  getLocalPendingAuth: vi.fn(() => null),
   getPendingAuth: vi.fn(),
   isCognitoConfigured: vi.fn(() => true),
   resendVerificationCode: vi.fn(),
-  startEmailOtpSignIn: vi.fn(),
-  startLocalOtpSignIn: vi.fn(),
-  storeLocalPendingAuth: vi.fn(),
   storePendingAuth: vi.fn(),
   friendlyAuthError: (e: unknown) => (e instanceof Error ? e.message : "error"),
 }));

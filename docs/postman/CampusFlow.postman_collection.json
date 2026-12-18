@@ -1,25 +1,25 @@
 {
   "info": {
     "name": "CampusFlow API",
-    "description": "CampusFlow placement API. Import the CampusFlow environment, set the three role tokens (Cognito access tokens), then run requests top-down. Local backend: pnpm --filter backend dev (http://localhost:4000/v1).",
+    "description": "CampusFlow placement API (production Cognito only). Import the CampusFlow environment, set the three role tokens to real Cognito access tokens, then run requests top-down.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:4000/v1"
+      "value": "https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev/v1"
     },
     {
       "key": "studentToken",
-      "value": "local-student"
+      "value": ""
     },
     {
       "key": "tpoToken",
-      "value": "local-tpo"
+      "value": ""
     },
     {
       "key": "recruiterToken",
-      "value": "local-recruiter"
+      "value": ""
     },
     {
       "key": "companyId",
@@ -64,6 +64,10 @@
     {
       "key": "razorpayWebhookSecret",
       "value": "whsec_test_only"
+    },
+    {
+      "key": "userId",
+      "value": ""
     }
   ],
   "item": [

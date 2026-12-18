@@ -1,6 +1,6 @@
 import { UserRole } from "@campusflow/contracts";
 import type { RequestUser } from "../auth/context";
-import { LocalDevJwtVerifier } from "../auth/local-dev";
+import { TestJwtVerifier, testToken } from "./test-jwt";
 import { InMemoryEntityStore } from "../db/entity-store";
 import { loadConfig } from "../lib/config";
 import { InMemoryFileRepository } from "../repositories/file-repository";
@@ -50,7 +50,7 @@ export class FakeRazorpayProvider implements RazorpayProvider {
 
 export interface TestCore {
   services: CoreServices;
-  verifier: LocalDevJwtVerifier;
+  verifier: TestJwtVerifier;
   razorpay: RazorpayProvider;
   user(role: UserRole): Promise<RequestUser>;
 }
@@ -62,7 +62,6 @@ export async function createTestCore(options?: {
 }): Promise<TestCore> {
   const config = loadConfig({
     STAGE: "test",
-    AUTH_STORE: "memory",
     DOCUMENTS_BUCKET_NAME: "test-documents",
     PAYMENTS_ENABLED: "true",
     RAZORPAY_KEY_ID: options?.configuredPayments === false ? "" : "rzp_test_fake",
@@ -97,15 +96,17 @@ export async function createTestCore(options?: {
     realtime,
     placement,
     payments,
-    // Tests use the local verifier, which always supplies an email claim.
+    // Tests use the test-only verifier, which always supplies an email claim.
     userInfo: { resolveEmail: async () => undefined },
-    createVerifier: () => new LocalDevJwtVerifier(),
+    createVerifier: () => new TestJwtVerifier(),
   };
 
-  const verifier = new LocalDevJwtVerifier();
+  const verifier = new TestJwtVerifier();
   const service = new UserService(users);
   async function user(role: UserRole): Promise<RequestUser> {
-    const identity = await verifier.verifyAuthorizationHeader(`Bearer local:${role}:${role.toLowerCase()}@campusflow.local`);
+    const identity = await verifier.verifyAuthorizationHeader(
+      `Bearer ${testToken(role, `${role.toLowerCase()}@campusflow.local`)}`,
+    );
     return (await service.authenticateAndProvision(identity)).user;
   }
 

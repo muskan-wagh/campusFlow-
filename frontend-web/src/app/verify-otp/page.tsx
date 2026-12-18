@@ -7,17 +7,12 @@ import { Icon } from "@/components/icon";
 import { Alert } from "@/components/ui";
 import {
   confirmEmailOtp,
-  confirmLocalOtp,
   confirmSignUpAndSignIn,
   friendlyAuthError,
-  getLocalPendingAuth,
   getPendingAuth,
   isCognitoConfigured,
   resendVerificationCode,
-  startLocalOtpSignIn,
-  storeLocalPendingAuth,
   storePendingAuth,
-  type LocalPendingAuth,
   type PendingChallenge,
 } from "@/lib/auth";
 import { getMe, validateRole } from "@/lib/api";
@@ -26,10 +21,7 @@ import { roleHomePath, type UserRole } from "@/lib/roles";
 export default function VerifyOtpPage() {
   const router = useRouter();
   const [pending] = useState(() => (typeof window === "undefined" ? null : getPendingAuth()));
-  const [localPending, setLocalPending] = useState<LocalPendingAuth | null>(() =>
-    typeof window === "undefined" ? null : getLocalPendingAuth(),
-  );
-  const [email] = useState(() => localPending?.email ?? pending?.email ?? "");
+  const [email] = useState(() => pending?.email ?? "");
   const [session, setSession] = useState(pending?.session ?? "");
   const [challenge, setChallenge] = useState<PendingChallenge>(pending?.challenge ?? "EMAIL_OTP");
   const [code, setCode] = useState("");
@@ -37,16 +29,15 @@ export default function VerifyOtpPage() {
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const isLocal = Boolean(localPending);
   // A self-registered Cognito user is UNCONFIRMED until the emailed sign-up
   // code is submitted; only then can an EMAIL_OTP sign-in challenge start.
-  const isConfirmSignUp = !isLocal && challenge === "CONFIRM_SIGN_UP";
+  const isConfirmSignUp = challenge === "CONFIRM_SIGN_UP";
   // The role chosen on the sign-in screen. Only a claim until the backend
   // validates it against the server-side account role.
-  const selectedRole: UserRole | null = localPending?.role ?? pending?.role ?? null;
+  const selectedRole: UserRole | null = pending?.role ?? null;
 
   useEffect(() => {
-    if (!localPending && (!pending || !isCognitoConfigured())) {
+    if (!pending || !isCognitoConfigured()) {
       router.replace("/login");
       return;
     }
@@ -54,7 +45,7 @@ export default function VerifyOtpPage() {
     if (!selectedRole) {
       router.replace("/login");
     }
-  }, [localPending, pending, router, selectedRole]);
+  }, [pending, router, selectedRole]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -70,16 +61,14 @@ export default function VerifyOtpPage() {
     }
     setLoading(true);
     try {
-      if (isLocal) {
-        await confirmLocalOtp(email, code);
-      } else if (isConfirmSignUp) {
+      if (isConfirmSignUp) {
         const result = await confirmSignUpAndSignIn(email, code);
         if (result.next === "email-otp") {
           // Confirmed, but Cognito did not return a sign-in session: it sent a
           // fresh EMAIL_OTP code instead. Stay on this page for that code.
           setSession(result.session);
           setChallenge("EMAIL_OTP");
-          storePendingAuth(email, result.session, selectedRole ?? undefined, "EMAIL_OTP");
+          storePendingAuth(email, result.session, selectedRole, "EMAIL_OTP");
           setCode("");
           setInfo("Email verified. We sent a sign-in code to your inbox - enter it to continue.");
           return;
@@ -108,23 +97,16 @@ export default function VerifyOtpPage() {
     setInfo(null);
     setResending(true);
     try {
-      if (isLocal && localPending) {
-        const next = await startLocalOtpSignIn(email, localPending.role);
-        setLocalPending(next);
-        storeLocalPendingAuth(next);
-        setInfo(`A new local code is ready: ${next.devCode}`);
+      // Resend is challenge-aware: a confirmation code is resent while the
+      // account is unconfirmed, otherwise a fresh sign-in OTP is requested.
+      const next = await resendVerificationCode(email, challenge);
+      if (next.challenge === "EMAIL_OTP") {
+        setSession(next.session);
+        setChallenge("EMAIL_OTP");
+        storePendingAuth(email, next.session, selectedRole ?? undefined, "EMAIL_OTP");
+        setInfo("A new code is on its way to your inbox.");
       } else {
-        // Resend is challenge-aware: a confirmation code is resent while the
-        // account is unconfirmed, otherwise a fresh sign-in OTP is requested.
-        const next = await resendVerificationCode(email, challenge);
-        if (next.challenge === "EMAIL_OTP") {
-          setSession(next.session);
-          setChallenge("EMAIL_OTP");
-          storePendingAuth(email, next.session, selectedRole ?? undefined, "EMAIL_OTP");
-          setInfo("A new code is on its way to your inbox.");
-        } else {
-          setInfo(`A new confirmation code is on its way${next.destination ? ` to ${next.destination}` : ""}.`);
-        }
+        setInfo(`A new confirmation code is on its way${next.destination ? ` to ${next.destination}` : ""}.`);
       }
     } catch (err) {
       setError(friendlyAuthError(err));
@@ -163,14 +145,9 @@ export default function VerifyOtpPage() {
           <Link href="/login" className="auth-back">
             <Icon name="chevron-left" size={15} /> Change email
           </Link>
-          <h2>{isLocal ? "Local OTP" : isConfirmSignUp ? "Confirm your email" : "Check your inbox"}</h2>
+          <h2>{isConfirmSignUp ? "Confirm your email" : "Check your inbox"}</h2>
           <p>
-            {isLocal ? (
-              <>
-                Local development mode for <strong>{email || "your email"}</strong>. Use the code below
-                or check the backend terminal — no email is sent.
-              </>
-            ) : isConfirmSignUp ? (
+            {isConfirmSignUp ? (
               <>
                 Your account was created. Enter the confirmation code we emailed to{" "}
                 <strong>{email || "your email"}</strong> to activate it.
@@ -181,16 +158,6 @@ export default function VerifyOtpPage() {
               </>
             )}
           </p>
-
-          {isLocal && localPending?.devCode ? (
-            <div style={{ marginTop: 18 }}>
-              <Alert tone="info" title="Local demo code">
-                <span className="mono" style={{ fontSize: 24, letterSpacing: 4 }}>
-                  {localPending.devCode}
-                </span>
-              </Alert>
-            </div>
-          ) : null}
 
           <form className="auth-form" onSubmit={onSubmit}>
             <div className="field">
@@ -222,19 +189,15 @@ export default function VerifyOtpPage() {
             <button type="button" className="btn btn-secondary btn-sm" onClick={onResend} disabled={resending}>
               {resending
                 ? "Resending…"
-                : isLocal
-                  ? "Generate new local code"
-                  : isConfirmSignUp
-                    ? "Resend confirmation code"
-                    : "Resend code"}
+                : isConfirmSignUp
+                  ? "Resend confirmation code"
+                  : "Resend code"}
             </button>
           </div>
           <p className="auth-footer-note">
-            {isLocal
-              ? "This local OTP is for development only. It never works in a deployed environment."
-              : isConfirmSignUp
-                ? "The confirmation code expires. If it expired, resend a fresh one."
-                : "Didn't receive it? Check your spam folder, or resend a fresh code."}
+            {isConfirmSignUp
+              ? "The confirmation code expires. If it expired, resend a fresh one."
+              : "Didn't receive it? Check your spam folder, or resend a fresh code."}
           </p>
         </div>
       </section>

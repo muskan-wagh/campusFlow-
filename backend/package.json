@@ -6,7 +6,6 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "dev": "tsx watch src/local.ts",
     "seed:demo": "tsx src/seed/seed-demo.ts",
     "build": "tsc -p tsconfig.json",
     "build:lambda": "node scripts/build-lambda.mjs",

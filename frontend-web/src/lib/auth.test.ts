@@ -2,21 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearPendingAuth,
   confirmEmailOtp,
-  confirmLocalOtp,
   confirmSignUpAndSignIn,
   friendlyAuthError,
   getCognitoConfig,
-  getLocalPendingAuth,
   getPendingAuth,
   getTokens,
   getValidAccessToken,
   isCognitoConfigured,
-  isLocalDevAuthEnabled,
-  isLocalOtpEnabled,
   refreshTokens,
   signOut,
   startEmailOtpSignIn,
-  startLocalOtpSignIn,
   storePendingAuth,
   storeTokens,
 } from "./auth";
@@ -36,7 +31,6 @@ function fetchMock() {
 beforeEach(() => {
   process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID = CLIENT;
   process.env.NEXT_PUBLIC_COGNITO_REGION = "ap-southeast-2";
-  delete process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED;
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -45,7 +39,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID;
   delete process.env.NEXT_PUBLIC_COGNITO_REGION;
-  delete process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED;
 });
 
 describe("Cognito configuration", () => {
@@ -54,12 +47,15 @@ describe("Cognito configuration", () => {
     expect(getCognitoConfig()).toEqual({ region: "ap-southeast-2", clientId: CLIENT });
   });
 
-  it("reports Cognito configured vs local-dev fallback", () => {
+  it("requires a Cognito client ID and fails clearly when it is missing", async () => {
     expect(isCognitoConfigured()).toBe(true);
-    expect(isLocalDevAuthEnabled()).toBe(false);
     delete process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID;
     expect(isCognitoConfigured()).toBe(false);
-    expect(isLocalDevAuthEnabled()).toBe(true);
+    const fetch = fetchMock();
+    await expect(startEmailOtpSignIn("student@example.edu")).rejects.toThrow(
+      /Cognito is not configured/,
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
@@ -236,76 +232,6 @@ describe("email OTP sign-in", () => {
   });
 });
 
-describe("local OTP fallback", () => {
-  it("is opt-in through NEXT_PUBLIC_LOCAL_OTP_ENABLED", () => {
-    expect(isLocalOtpEnabled()).toBe(false);
-    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
-    expect(isLocalOtpEnabled()).toBe(true);
-  });
-
-  it("requests a code and stores the pending local challenge", async () => {
-    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
-    const fetch = fetchMock().mockResolvedValue(
-      jsonResponse({
-        email: "student@example.edu",
-        role: "STUDENT",
-        code: "123456",
-        expiresAt: Date.now() + 300_000,
-      }),
-    );
-
-    const pending = await startLocalOtpSignIn(" Student@Example.edu ", "STUDENT");
-
-    expect(pending).toMatchObject({ email: "student@example.edu", role: "STUDENT", devCode: "123456" });
-    expect(getLocalPendingAuth()).toMatchObject({ email: "student@example.edu", role: "STUDENT", devCode: "123456" });
-    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("http://localhost:4000/v1/auth/local/request-otp");
-    expect(JSON.parse(String(init.body))).toEqual({ email: "student@example.edu", role: "STUDENT" });
-  });
-
-  it("verifies the code, stores a local token and clears pending auth", async () => {
-    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
-    fetchMock()
-      .mockResolvedValueOnce(
-        jsonResponse({
-          email: "tpo@example.edu",
-          role: "TPO",
-          code: "654321",
-          expiresAt: Date.now() + 300_000,
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          accessToken: "local:TPO:tpo@example.edu",
-          idToken: "local:TPO:tpo@example.edu",
-          expiresAt: Date.now() + 3_600_000,
-          role: "TPO",
-          email: "tpo@example.edu",
-        }),
-      );
-
-    await startLocalOtpSignIn("tpo@example.edu", "TPO");
-    const tokens = await confirmLocalOtp("tpo@example.edu", "654321");
-
-    expect(tokens).toMatchObject({
-      localDev: true,
-      role: "TPO",
-      accessToken: "local:TPO:tpo@example.edu",
-    });
-    expect(getTokens()?.localDev).toBe(true);
-    expect(getLocalPendingAuth()).toBeNull();
-  });
-
-  it("surfaces local backend errors", async () => {
-    process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED = "true";
-    fetchMock().mockResolvedValue(
-      jsonResponse({ error: { code: "VALIDATION_ERROR", message: "Incorrect local OTP." } }, false),
-    );
-
-    await expect(confirmLocalOtp("student@example.edu", "000000")).rejects.toThrow("Incorrect local OTP.");
-  });
-});
-
 describe("session lifecycle", () => {
   it("keeps the pending challenge, including a session-less sign-up confirmation", () => {
     storePendingAuth("new@example.edu", "", "STUDENT", "CONFIRM_SIGN_UP");
@@ -319,7 +245,7 @@ describe("session lifecycle", () => {
     expect(getPendingAuth()).toMatchObject({ session: "s1", challenge: "EMAIL_OTP" });
   });
 
-  it("signs out locally by clearing tokens and pending auth", () => {
+  it("clears tokens and pending auth on sign-out", () => {
     storeTokens({ accessToken: "a", idToken: "i", expiresAt: Date.now() + 60_000 });
     storePendingAuth("student@example.edu", "s1");
     signOut();

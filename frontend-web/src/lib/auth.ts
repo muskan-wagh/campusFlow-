@@ -1,4 +1,3 @@
-import { resolveApiBaseUrl } from "./api-base";
 import type { UserRole } from "./roles";
 
 export type AuthTokens = {
@@ -6,19 +5,9 @@ export type AuthTokens = {
   idToken: string;
   refreshToken?: string;
   expiresAt: number; // epoch ms
-  /** True when the token was minted by the local development sign-in path. */
-  localDev?: boolean;
   role?: UserRole;
   email?: string;
   name?: string;
-};
-
-export type LocalPendingAuth = {
-  email: string;
-  role: UserRole;
-  /** Dev-only code shown on the verify screen and printed by the local backend. */
-  devCode: string;
-  expiresAt: number;
 };
 
 /** Challenge the pending Cognito sign-in is currently waiting on. */
@@ -53,7 +42,6 @@ const PENDING_EMAIL_KEY = "campusflow.auth.pendingEmail";
 const PENDING_SESSION_KEY = "campusflow.auth.pendingSession";
 const PENDING_ROLE_KEY = "campusflow.auth.pendingRole";
 const PENDING_CHALLENGE_KEY = "campusflow.auth.pendingChallenge";
-const LOCAL_PENDING_KEY = "campusflow.auth.pendingLocalOtp";
 
 export function getCognitoConfig(): CognitoConfig {
   const region = process.env.NEXT_PUBLIC_COGNITO_REGION || "ap-southeast-2";
@@ -65,113 +53,12 @@ export function isCognitoConfigured(): boolean {
   return Boolean(getCognitoConfig().clientId);
 }
 
-/**
- * LOCAL DEVELOPMENT ONLY. The backend accepts `Bearer local-student`,
- * `Bearer local-tpo`, and `Bearer local-recruiter` when Cognito/AWS mode is
- * not configured. This path is hidden whenever a Cognito client ID exists.
- */
-export function isLocalDevAuthEnabled(): boolean {
-  return !isCognitoConfigured();
-}
-
-/**
- * Dev-only OTP fallback. When enabled, the local backend generates the code
- * and returns it to the browser so no email is needed. The backend route only
- * exists in the local dev server, never in the deployed Lambda.
- */
-export function isLocalOtpEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_LOCAL_OTP_ENABLED === "true";
-}
-
-const LOCAL_DEV_ROLES: Record<UserRole, string> = {
-  STUDENT: "local-student",
-  TPO: "local-tpo",
-  RECRUITER: "local-recruiter",
-};
-
-export function localDevTokenForRole(role: UserRole): string {
-  return LOCAL_DEV_ROLES[role];
-}
-
-export function signInLocalDev(role: UserRole): AuthTokens {
-  const token = localDevTokenForRole(role);
-  const tokens: AuthTokens = {
-    accessToken: token,
-    idToken: token,
-    expiresAt: Date.now() + 12 * 60 * 60 * 1000,
-    localDev: true,
-    role,
-    email: `${role.toLowerCase()}@campusflow.local`,
-  };
-  storeTokens(tokens);
-  clearPendingAuth();
-  return tokens;
-}
-
-async function localOtpRequest<T>(path: string, body: unknown): Promise<T> {
-  const { url } = resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL, process.env.NODE_ENV);
-  const res = await fetch(`${url}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const error = (data as { error?: { code?: string; message?: string } })?.error;
-    const err = new Error(error?.message ?? "Local OTP request failed") as Error & { code?: string };
-    err.code = error?.code ?? "LocalOtpError";
-    throw err;
-  }
-  return data as T;
-}
-
-export async function startLocalOtpSignIn(email: string, role: UserRole): Promise<LocalPendingAuth> {
-  const normalized = email.trim().toLowerCase();
-  const data = await localOtpRequest<{
-    email: string;
-    role: UserRole;
-    code: string;
-    expiresAt: number;
-  }>("/auth/local/request-otp", { email: normalized, role });
-
-  const pending: LocalPendingAuth = {
-    email: data.email,
-    role: data.role,
-    devCode: data.code,
-    expiresAt: data.expiresAt,
-  };
-  storeLocalPendingAuth(pending);
-  return pending;
-}
-
-export async function confirmLocalOtp(email: string, code: string): Promise<AuthTokens> {
-  const data = await localOtpRequest<{
-    accessToken: string;
-    idToken: string;
-    expiresAt: number;
-    role: UserRole;
-    email: string;
-  }>("/auth/local/verify-otp", { email: email.trim().toLowerCase(), code: code.trim() });
-
-  const tokens: AuthTokens = {
-    accessToken: data.accessToken,
-    idToken: data.idToken,
-    expiresAt: data.expiresAt,
-    localDev: true,
-    role: data.role,
-    email: data.email,
-  };
-  storeTokens(tokens);
-  clearPendingAuth();
-  return tokens;
-}
-
+/** All sign-in paths require a real Cognito configuration; there is no local fallback. */
 function assertConfigured() {
   const { clientId } = getCognitoConfig();
-  if (!clientId) throw new Error("Cognito client ID is not configured. Set NEXT_PUBLIC_COGNITO_CLIENT_ID.");
+  if (!clientId) {
+    throw new Error("Cognito is not configured. Set NEXT_PUBLIC_COGNITO_CLIENT_ID.");
+  }
 }
 
 async function cognitoRequest<T>(target: string, body: unknown): Promise<T> {
@@ -482,12 +369,12 @@ export async function refreshTokens(): Promise<AuthTokens> {
 
 /**
  * Returns a usable access token, refreshing it shortly before expiry when a
- * refresh token is available. Local-dev tokens are never refreshed.
+ * refresh token is available.
  */
 export async function getValidAccessToken(): Promise<string | null> {
   const tokens = getTokens();
   if (!tokens) return null;
-  if (tokens.localDev || !tokens.refreshToken || tokens.expiresAt - 60_000 > Date.now()) {
+  if (!tokens.refreshToken || tokens.expiresAt - 60_000 > Date.now()) {
     return tokens.accessToken;
   }
   try {
@@ -532,7 +419,7 @@ export function storePendingAuth(
   role?: UserRole,
   challenge: PendingChallenge = "EMAIL_OTP",
 ) {
-  clearLocalPendingAuth();
+  clearCognitoPendingAuth();
   sessionStorage.setItem(PENDING_EMAIL_KEY, email.trim().toLowerCase());
   sessionStorage.setItem(PENDING_SESSION_KEY, session);
   sessionStorage.setItem(PENDING_CHALLENGE_KEY, challenge);
@@ -552,30 +439,8 @@ export function getPendingAuth(): PendingAuth | null {
   return { email, session, role, challenge };
 }
 
-export function storeLocalPendingAuth(pending: LocalPendingAuth) {
-  clearCognitoPendingAuth();
-  sessionStorage.setItem(LOCAL_PENDING_KEY, JSON.stringify(pending));
-}
-export function getLocalPendingAuth(): LocalPendingAuth | null {
-  if (typeof window === "undefined") return null;
-  const raw = sessionStorage.getItem(LOCAL_PENDING_KEY);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as LocalPendingAuth;
-    if (!parsed.email || !parsed.role || !parsed.devCode) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-export function clearLocalPendingAuth() {
-  if (typeof window === "undefined") return;
-  sessionStorage.removeItem(LOCAL_PENDING_KEY);
-}
-
 export function clearPendingAuth() {
   clearCognitoPendingAuth();
-  clearLocalPendingAuth();
 }
 
 export function signOut() {

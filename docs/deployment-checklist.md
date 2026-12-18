@@ -1,5 +1,8 @@
 # Final deployment checklist (Sydney, profile `campusflow`)
 
+> **Updated 2026-12-18:** CampusFlow is now production-AWS-only. Local `local-*` tokens, the on-screen Local OTP and the in-memory backend were removed. The `campusflow-dev` stack now declares DynamoDB, Cognito, S3 and SES (existing resources were imported, preserving data and users). Content below marked *historical* describes the former local/demo build.
+
+
 > Status: **awaiting explicit deployment approval**. Nothing in the
 > "changes AWS" sections has been run. All commands use the existing
 > `campusflow` profile and `ap-southeast-2`.

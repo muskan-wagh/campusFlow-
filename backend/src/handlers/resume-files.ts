@@ -17,14 +17,13 @@ import type {
 } from "@campusflow/contracts";
 import { UserRole } from "@campusflow/contracts";
 import { CognitoJwtVerifier, type JwtVerifier } from "../auth/jwt";
-import { createDevAwareVerifier } from "../auth/local-dev";
 import { requireActiveUser, requireRole } from "../auth/rbac";
 import { loadConfig } from "../lib/config";
 import { badRequest, forbidden, notFound } from "../lib/errors";
 import { jsonResponse, parseJsonBody, withHttpLogging } from "../lib/http";
 import type { ApiGatewayHttpEvent, ApiGatewayHttpResult, RequestContext } from "../lib/http";
 import { createDynamoDbDocumentClient } from "../db/dynamodb";
-import { DynamoDbUserRepository, type UserRepository } from "../repositories/user-repository";
+import { DynamoDbUserRepository } from "../repositories/user-repository";
 import { UserService } from "../services/user-service";
 import {
   DynamoDbFileRepository,
@@ -35,7 +34,6 @@ import {
 } from "../repositories/file-repository";
 import { DynamoDbStudentProfileRepository, type StudentProfileRepository } from "../repositories/student-profile-repository";
 import { AwsS3PresignService, type S3PresignService } from "../services/s3-presign";
-import { isDynamoMode, localRuntime } from "../services/runtime";
 import { logger } from "../lib/logger";
 
 let cachedService: UserService | null = null;
@@ -48,10 +46,7 @@ let cachedAccess: ResumeAccessRepository | null = null;
 function getConfig() { return loadConfig(process.env); }
 function getVerifier(): JwtVerifier {
   if (cachedVerifier) return cachedVerifier;
-  cachedVerifier = createDevAwareVerifier({
-    dynamoMode: isDynamoMode(process.env),
-    createCognitoVerifier: () => new CognitoJwtVerifier(getConfig()),
-  });
+  cachedVerifier = new CognitoJwtVerifier(getConfig());
   return cachedVerifier;
 }
 function getState() {
@@ -59,25 +54,12 @@ function getState() {
     return { service: cachedService, files: cachedFiles, profiles: cachedProfiles, s3: cachedS3, access: cachedAccess };
   }
   const config = getConfig();
-  const dynamo = isDynamoMode(process.env);
-  let users: UserRepository;
-  let files: FileRepository;
-  let profiles: StudentProfileRepository;
-  let access: ResumeAccessRepository;
-  if (dynamo) {
-    const doc = createDynamoDbDocumentClient(config.region);
-    users = new DynamoDbUserRepository(doc, config.tableName);
-    files = new DynamoDbFileRepository(doc, config.tableName);
-    profiles = new DynamoDbStudentProfileRepository(doc, config.tableName);
-    access = new DynamoDbResumeAccessRepository(doc, config.tableName);
-    cachedS3 = cachedS3 ?? new AwsS3PresignService(config.documentsBucketRegion);
-  } else {
-    users = localRuntime.users;
-    files = localRuntime.files;
-    profiles = localRuntime.profiles;
-    access = localRuntime.access;
-    cachedS3 = cachedS3 ?? localRuntime.localS3;
-  }
+  const doc = createDynamoDbDocumentClient(config.region);
+  const users = new DynamoDbUserRepository(doc, config.tableName);
+  const files = new DynamoDbFileRepository(doc, config.tableName);
+  const profiles = new DynamoDbStudentProfileRepository(doc, config.tableName);
+  const access = new DynamoDbResumeAccessRepository(doc, config.tableName);
+  cachedS3 = cachedS3 ?? new AwsS3PresignService(config.documentsBucketRegion);
   cachedService = new UserService(users);
   cachedFiles = files;
   cachedProfiles = profiles;

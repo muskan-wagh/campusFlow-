@@ -2338,20 +2338,6 @@ details > summary {
   line-height: 1.4;
 }
 
-.local-dev-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px dashed #c7d2fe;
-  border-radius: 9px;
-  background: #f8f9ff;
-  color: #4338ca;
-  font-size: 10.5px;
-  line-height: 1.5;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Marketing & authentication                                                */
 /* -------------------------------------------------------------------------- */
@@ -4347,12 +4333,6 @@ h4 {
 
 .auth-dev-badge {
   background: var(--surface-strong);
-  color: var(--text-soft);
-}
-
-.local-dev-note {
-  border-color: var(--border-strong);
-  background: var(--surface-soft);
   color: var(--text-soft);
 }
 

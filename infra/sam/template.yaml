@@ -1,11 +1,26 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  CampusFlow SAM baseline (Task 1.4+). HTTP API + Lambda endpoints + baseline
-  DynamoDB/observability resources. DynamoDB table CampusFlow-dev and documents S3
-  bucket are manually created/existing and referenced by config (not created by SAM).
-  IMPORTANT: Do NOT deploy/import this stack without explicit approval and a reviewed
-  CloudFormation/resource plan.
+  CampusFlow SAM stack (Sydney, ap-southeast-2). This stack owns the application
+  data and identity resources: a DynamoDB table, a private versioned S3 bucket
+  with a deny-insecure-transport bucket policy, a Cognito user pool with web and
+  mobile app clients plus STUDENT/TPO/RECRUITER groups, and an SES email identity.
+  When EmailEnabled=true it also conditionally grants scoped ses:SendEmail on the
+  verified identity to the Core API Lambda role. Requires explicit approval and a
+  reviewed change set before any deployment.
+
+Metadata:
+  cfn-lint:
+    config:
+      # The cfn-lint spec bundled with this SAM CLI predates the Cognito
+      # SignInPolicy property and still marks AWS::IAM::Policy PolicyName as
+      # required (CloudFormation generates it when omitted so CAPABILITY_IAM
+      # stays sufficient). W3005 is ignored because the explicit DependsOn on
+      # SesIdentity is intentional documentation of the email-identity ordering.
+      ignore_checks:
+        - E3002
+        - E3003
+        - W3005
 
 Parameters:
   AppName:
@@ -23,42 +38,13 @@ Parameters:
     Type: CommaDelimitedList
     Default: "http://localhost:3000,http://localhost:3010"
     Description: Comma-separated CORS origins for HTTP API and S3 presigned uploads.
-  DocumentsBucketName:
-    Type: String
-    Default: campusflow-dev-documents-muskan
-    Description: Existing manually created private S3 bucket for resumes/documents (do not create via SAM).
-  DocumentsBucketRegion:
-    Type: String
-    Default: ap-southeast-2
-    Description: AWS region of the existing documents S3 bucket.
-  TableName:
-    Type: String
-    Default: CampusFlow-dev
-    Description: Name of the EXISTING DynamoDB table (never created by this stack).
-  TableArn:
-    Type: String
-    Default: arn:aws:dynamodb:ap-southeast-2:245530645972:table/CampusFlow-dev
-    Description: ARN of the EXISTING DynamoDB table (public identifier, not a secret).
-  CognitoRegion:
-    Type: String
-    Default: ap-southeast-2
-    Description: Region of the EXISTING Cognito User Pool (Sydney). Never create a second pool.
-  CognitoUserPoolId:
-    Type: String
-    Default: ap-southeast-2_zw9E6Z13B
-    Description: Existing Cognito User Pool ID (public identifier, not a secret).
-  CognitoUserPoolClientId:
-    Type: String
-    Default: 4b8civ9f1e403i2ntprfq73r5v
-    Description: Existing Cognito web app client ID (no secret).
-  CognitoMobileClientId:
-    Type: String
-    Default: 1ojrtiqjd91e4ge4iv6mj8vf8d
-    Description: Existing Cognito mobile app client ID (no secret).
   CognitoJwtIssuer:
     Type: String
     Default: ""
-    Description: Optional explicit issuer. When empty the backend derives https://cognito-idp.<CognitoRegion>.amazonaws.com/<CognitoUserPoolId>.
+    Description: >
+      Optional explicit issuer. When empty the backend/Outputs derive
+      https://cognito-idp.<region>.amazonaws.com/<UserPool> from the pool created
+      by this stack.
   AppBaseUrl:
     Type: String
     Default: "http://localhost:3000"
@@ -67,15 +53,28 @@ Parameters:
     Type: String
     Default: "false"
     AllowedValues: ["true", "false"]
-    Description: Send SES emails when true (requires verified SES identity and production access for arbitrary recipients).
-  SesFromEmail:
+    Description: >
+      Send SES emails when true (requires a verified SES identity and production
+      access for arbitrary recipients).
+  SesSenderEmail:
+    Type: String
+    Description: >
+      Verified SES sender address or domain used to create the SES email identity
+      (for example no-reply@example.com or example.com). Supply a real, verified
+      value at deploy time; this parameter has no default.
+  SesFromAddress:
     Type: String
     Default: ""
-    Description: Verified SES sender address. Required when EmailEnabled=true.
-  SesRegion:
+    Description: >
+      Optional From/Reply-To address for DEVELOPER Cognito email sending. When empty,
+      the value of SesSenderEmail is used.
+  CognitoEmailSendingAccount:
     Type: String
-    Default: ap-southeast-2
-    Description: AWS region of the SES identity (only used when EmailEnabled=true).
+    Default: COGNITO_DEFAULT
+    AllowedValues:
+      - COGNITO_DEFAULT
+      - DEVELOPER
+    Description: Cognito email sending account. DEVELOPER requires a verified SES identity.
   PaymentsEnabled:
     Type: String
     Default: "false"
@@ -98,6 +97,9 @@ Parameters:
 
 Conditions:
   HasExplicitIssuer: !Not [!Equals [!Ref CognitoJwtIssuer, ""]]
+  HasEmailEnabled: !Equals [!Ref EmailEnabled, "true"]
+  HasDeveloperCognitoEmail: !Equals [!Ref CognitoEmailSendingAccount, "DEVELOPER"]
+  HasExplicitSesFromAddress: !Not [!Equals [!Ref SesFromAddress, ""]]
 
 Globals:
   Function:
@@ -110,12 +112,273 @@ Globals:
       Variables:
         STAGE: !Ref Stage
         SERVICE_NAME: campusflow-api
-        TABLE_NAME: !Ref TableName
-        DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
-        DOCUMENTS_BUCKET_REGION: !Ref DocumentsBucketRegion
+        TABLE_NAME: !Ref CampusFlowTable
+        DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucket
+        DOCUMENTS_BUCKET_REGION: !Ref AWS::Region
         LOG_LEVEL: INFO
 
 Resources:
+  # ---------------------------------------------------------------------------
+  # Data resources owned by this stack.
+  # ---------------------------------------------------------------------------
+  CampusFlowTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: CampusFlow-dev
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      DeletionProtectionEnabled: true
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      Tags:
+        - Key: App
+          Value: !Ref AppName
+        - Key: Stage
+          Value: !Ref Stage
+
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: campusflow-dev-documents-muskan
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - content-type
+              - authorization
+              - x-amz-*
+            AllowedMethods:
+              - GET
+              - PUT
+              - HEAD
+            AllowedOrigins: !Ref CorsAllowedOrigins
+            ExposedHeaders:
+              - ETag
+            MaxAge: 3000
+      Tags:
+        - Key: App
+          Value: !Ref AppName
+        - Key: Stage
+          Value: !Ref Stage
+
+  DocumentsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocumentsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !Sub "arn:aws:s3:::${DocumentsBucket}"
+              - !Sub "arn:aws:s3:::${DocumentsBucket}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  # ---------------------------------------------------------------------------
+  # Identity and email resources owned by this stack.
+  # ---------------------------------------------------------------------------
+  SesIdentity:
+    Type: AWS::SES::EmailIdentity
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      EmailIdentity: muskanwagh1608@gmail.com
+      Tags:
+        - Key: App
+          Value: !Ref AppName
+        - Key: Stage
+          Value: !Ref Stage
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    DependsOn:
+      - SesIdentity
+    Properties:
+      UserPoolName: CampusFlow
+      DeletionProtection: ACTIVE
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      MfaConfiguration: "OFF"
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+        UnusedAccountValidityDays: 7
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 7
+        SignInPolicy:
+          AllowedFirstAuthFactors:
+            - PASSWORD
+            - EMAIL_OTP
+      EmailConfiguration: !If
+        - HasDeveloperCognitoEmail
+        - EmailSendingAccount: DEVELOPER
+          From: !If [HasExplicitSesFromAddress, !Ref SesFromAddress, !Ref SesIdentity]
+          ReplyToEmailAddress: !If [HasExplicitSesFromAddress, !Ref SesFromAddress, !Ref SesIdentity]
+          SourceArn: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesIdentity}"
+        - EmailSendingAccount: COGNITO_DEFAULT
+      UserPoolTags:
+        App: !Ref AppName
+        Stage: !Ref Stage
+
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: ap-southeast-2_zw9E6Z13B
+      ClientName: CampusFlow-Web
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_AUTH
+        - ALLOW_USER_SRP_AUTH
+      PreventUserExistenceErrors: ENABLED
+      SupportedIdentityProviders:
+        - COGNITO
+      AllowedOAuthFlowsUserPoolClient: true
+      RefreshTokenValidity: 5
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  MobileClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: ap-southeast-2_zw9E6Z13B
+      ClientName: CampusFlow-Mobile
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_AUTH
+        - ALLOW_USER_SRP_AUTH
+      PreventUserExistenceErrors: ENABLED
+      SupportedIdentityProviders:
+        - COGNITO
+      AllowedOAuthFlowsUserPoolClient: true
+      RefreshTokenValidity: 5
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+
+  StudentGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolId: ap-southeast-2_zw9E6Z13B
+      GroupName: STUDENT
+
+  TpoGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolId: ap-southeast-2_zw9E6Z13B
+      GroupName: TPO
+
+  RecruiterGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolId: ap-southeast-2_zw9E6Z13B
+      GroupName: RECRUITER
+
+  # Scoped SES send permission for notification emails, attached to the
+  # SAM-generated CoreApiFunction execution role only when email is enabled.
+  SesNotificationsPolicy:
+    Type: AWS::IAM::Policy
+    Condition: HasEmailEnabled
+    Properties:
+      PolicyName: !Sub "${AppName}-${Stage}-ses-notifications"
+      Roles:
+        - !Ref CoreApiFunctionRole
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SendCampusFlowNotificationEmail
+            Effect: Allow
+            Action:
+              - ses:SendEmail
+            Resource:
+              - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}"
+
+  # ---------------------------------------------------------------------------
+  # API and compute resources.
+  # ---------------------------------------------------------------------------
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -168,24 +431,6 @@ Resources:
       LogGroupName: !Sub "/aws/lambda/${AppName}-${Stage}-health"
       RetentionInDays: 14
 
-  # ---------------------------------------------------------------------------
-  # Existing DynamoDB table (NOT managed by this stack)
-  # ---------------------------------------------------------------------------
-  # CampusFlow-dev already exists in ap-southeast-2 with data. It is referenced
-  # through the TableName/TableArn parameters only; this stack must never
-  # create, import, replace or delete it. Do not add an AWS::DynamoDB::Table
-  # resource here.
-
-  # ---------------------------------------------------------------------------
-  # Documents S3 bucket (MANUAL / EXISTING - DO NOT CREATE VIA SAM)
-  # ---------------------------------------------------------------------------
-  # Existing bucket (manually created): campusflow-dev-documents-muskan
-  # Region: ap-southeast-2 (Sydney), same region as the DynamoDB table and Cognito.
-  # SAM references the bucket by name parameter; it does NOT create/manage the bucket.
-  # Manual console requirements (verify, do not automate): Block Public Access ON,
-  # default encryption enabled, versioning as desired, CORS allowing PUT/GET/HEAD
-  # from approved frontend origins, and IAM least-privilege access to resumes/* only.
-
   # -----------------------------
   # Observability (baseline alarms)
   # -----------------------------
@@ -223,15 +468,6 @@ Resources:
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
 
-  # ---------------------------------------------------------------------------
-  # Cognito is NOT managed by this stack.
-  # The User Pool and web/mobile app clients were created manually in the
-  # AWS Console in ap-southeast-2 (Sydney), the same region as this stack.
-  # They are still NOT imported: declaring them would create duplicates on
-  # deploy. The pool, both app clients and the STUDENT/TPO/RECRUITER groups are
-  # referenced via the Cognito* parameters above. Do not add AWS::Cognito
-  # resources.
-  # ---------------------------------------------------------------------------
   MeFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -241,11 +477,10 @@ Resources:
       Description: CampusFlow current-user endpoint (GET/PATCH /v1/me)
       Environment:
         Variables:
-          COGNITO_REGION: !Ref CognitoRegion
-          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
-          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_REGION: !Ref AWS::Region
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${WebClient},${MobileClient}"
           COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
-          AUTH_STORE: dynamodb
       Events:
         MeGet:
           Type: HttpApi
@@ -269,8 +504,8 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:Query
               Resource:
-                - !Ref TableArn
-                - !Sub "${TableArn}/index/*"
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -309,11 +544,10 @@ Resources:
       Description: CampusFlow student profile endpoint (GET/PUT /v1/students/me/profile)
       Environment:
         Variables:
-          COGNITO_REGION: !Ref CognitoRegion
-          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
-          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_REGION: !Ref AWS::Region
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${WebClient},${MobileClient}"
           COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
-          AUTH_STORE: dynamodb
       Events:
         GetProfile:
           Type: HttpApi
@@ -343,8 +577,8 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:Query
               Resource:
-                - !Ref TableArn
-                - !Sub "${TableArn}/index/*"
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -366,11 +600,10 @@ Resources:
       Description: CampusFlow resume upload/download presign endpoints
       Environment:
         Variables:
-          COGNITO_REGION: !Ref CognitoRegion
-          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
-          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          COGNITO_REGION: !Ref AWS::Region
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${WebClient},${MobileClient}"
           COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
-          AUTH_STORE: dynamodb
       Events:
         CreateResumeUploadUrl:
           Type: HttpApi
@@ -400,15 +633,15 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:Query
               Resource:
-                - !Ref TableArn
-                - !Sub "${TableArn}/index/*"
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
             - Effect: Allow
               # HeadObject is authorized by s3:GetObject; there is no s3:HeadObject action.
               Action:
                 - s3:PutObject
                 - s3:GetObject
               Resource:
-                - !Sub "arn:aws:s3:::${DocumentsBucketName}/resumes/*"
+                - !Sub "arn:aws:s3:::${DocumentsBucket}/resumes/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -456,19 +689,18 @@ Resources:
         Variables:
           STAGE: !Ref Stage
           SERVICE_NAME: campusflow-api
-          TABLE_NAME: !Ref TableName
-          AUTH_STORE: dynamodb
-          COGNITO_REGION: !Ref CognitoRegion
-          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
-          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          TABLE_NAME: !Ref CampusFlowTable
+          COGNITO_REGION: !Ref AWS::Region
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${WebClient},${MobileClient}"
           COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
-          DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucketName
-          DOCUMENTS_BUCKET_REGION: !Ref DocumentsBucketRegion
+          DOCUMENTS_BUCKET_NAME: !Ref DocumentsBucket
+          DOCUMENTS_BUCKET_REGION: !Ref AWS::Region
           APP_BASE_URL: !Ref AppBaseUrl
           CORS_ALLOWED_ORIGINS: !Join [",", !Ref CorsAllowedOrigins]
           EMAIL_ENABLED: !Ref EmailEnabled
-          SES_FROM_EMAIL: !Ref SesFromEmail
-          SES_REGION: !Ref SesRegion
+          SES_FROM_EMAIL: !If [HasExplicitSesFromAddress, !Ref SesFromAddress, !Ref SesIdentity]
+          SES_REGION: !Ref AWS::Region
           PAYMENTS_ENABLED: !Ref PaymentsEnabled
           RAZORPAY_KEY_ID: !Ref RazorpayKeyId
           RAZORPAY_KEY_SECRET: !Ref RazorpayKeySecret
@@ -520,20 +752,18 @@ Resources:
                 - dynamodb:DeleteItem
                 - dynamodb:Query
               Resource:
-                - !Ref TableArn
-                - !Sub "${TableArn}/index/*"
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
             - Effect: Allow
               # HeadObject is authorized by s3:GetObject; there is no s3:HeadObject action.
               Action:
                 - s3:PutObject
                 - s3:GetObject
               Resource:
-                - !Sub "arn:aws:s3:::${DocumentsBucketName}/resumes/*"
-                - !Sub "arn:aws:s3:::${DocumentsBucketName}/offers/*"
-            # SES is intentionally NOT granted here while EMAIL_ENABLED=false.
-            # When SES is approved, attach the scoped policy in
-            # infra/iam/ses-notifications-policy.json (ses:SendEmail on the
-            # verified identity ARN only). See docs/ses-email-setup.md.
+                - !Sub "arn:aws:s3:::${DocumentsBucket}/resumes/*"
+                - !Sub "arn:aws:s3:::${DocumentsBucket}/offers/*"
+            # SES send permission is granted by SesNotificationsPolicy when
+            # EmailEnabled=true (scoped to the verified identity ARN only).
             - Effect: Allow
               Action:
                 - execute-api:ManageConnections
@@ -594,11 +824,10 @@ Resources:
       Environment:
         Variables:
           STAGE: !Ref Stage
-          TABLE_NAME: !Ref TableName
-          AUTH_STORE: dynamodb
-          COGNITO_REGION: !Ref CognitoRegion
-          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
-          COGNITO_CLIENT_IDS: !Sub "${CognitoUserPoolClientId},${CognitoMobileClientId}"
+          TABLE_NAME: !Ref CampusFlowTable
+          COGNITO_REGION: !Ref AWS::Region
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_IDS: !Sub "${WebClient},${MobileClient}"
           COGNITO_JWT_ISSUER: !Ref CognitoJwtIssuer
       Policies:
         - AWSLambdaBasicExecutionRole
@@ -610,8 +839,8 @@ Resources:
                 - dynamodb:DeleteItem
                 - dynamodb:Query
               Resource:
-                - !Ref TableArn
-                - !Sub "${TableArn}/index/*"
+                - !GetAtt CampusFlowTable.Arn
+                - !Sub "${CampusFlowTable.Arn}/index/*"
       Tags:
         App: !Ref AppName
         Stage: !Ref Stage
@@ -716,32 +945,38 @@ Outputs:
     Description: Health Lambda function name
     Value: !Ref HealthFunction
   CampusFlowTableName:
-    Description: Existing DynamoDB table name (not managed by this stack)
-    Value: !Ref TableName
+    Description: Stack-managed DynamoDB table name
+    Value: !Ref CampusFlowTable
   CampusFlowTableArn:
-    Description: Existing DynamoDB table ARN (not managed by this stack)
-    Value: !Ref TableArn
+    Description: Stack-managed DynamoDB table ARN
+    Value: !GetAtt CampusFlowTable.Arn
   DocumentsBucketName:
-    Description: Existing private documents S3 bucket name (manual)
-    Value: !Ref DocumentsBucketName
+    Description: Stack-managed private documents S3 bucket name
+    Value: !Ref DocumentsBucket
   DocumentsBucketRegion:
-    Description: Region of the existing documents S3 bucket
-    Value: !Ref DocumentsBucketRegion
+    Description: Region of the stack-managed documents S3 bucket
+    Value: !Ref AWS::Region
   CognitoUserPoolId:
-    Description: Existing Cognito User Pool ID (Sydney, not managed by this stack)
-    Value: !Ref CognitoUserPoolId
+    Description: Stack-managed Cognito User Pool ID
+    Value: !Ref UserPool
   CognitoWebClientId:
-    Description: Existing Cognito web app client ID (no secret)
-    Value: !Ref CognitoUserPoolClientId
+    Description: Stack-managed Cognito web app client ID (no secret)
+    Value: !Ref WebClient
   CognitoMobileClientId:
-    Description: Existing Cognito mobile app client ID (no secret)
-    Value: !Ref CognitoMobileClientId
+    Description: Stack-managed Cognito mobile app client ID (no secret)
+    Value: !Ref MobileClient
   CognitoIssuerUrl:
-    Description: Cognito JWT issuer URL
+    Description: Cognito JWT issuer URL for the stack-managed User Pool
     Value: !If
       - HasExplicitIssuer
       - !Ref CognitoJwtIssuer
-      - !Sub "https://cognito-idp.${CognitoRegion}.amazonaws.com/${CognitoUserPoolId}"
+      - !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+  SesIdentityArn:
+    Description: ARN of the stack-managed SES email identity
+    Value: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesIdentity}"
+  SesFromEmail:
+    Description: SES From address used by notification emails
+    Value: !If [HasExplicitSesFromAddress, !Ref SesFromAddress, !Ref SesIdentity]
   CoreApiFunctionName:
     Description: Core placement API Lambda function name
     Value: !Ref CoreApiFunction

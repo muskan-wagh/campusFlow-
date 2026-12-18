@@ -4,17 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./page";
 
 const push = vi.fn();
-const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const authMocks = vi.hoisted(() => ({
   startEmailOtpSignIn: vi.fn(),
-  startLocalOtpSignIn: vi.fn(),
-  signInLocalDev: vi.fn(),
   storePendingAuth: vi.fn(),
-  isCognitoConfigured: vi.fn(() => true),
-  isLocalDevAuthEnabled: vi.fn(() => false),
-  isLocalOtpEnabled: vi.fn(() => false),
   friendlyAuthError: (e: unknown) => (e instanceof Error ? e.message : "error"),
 }));
 
@@ -22,9 +16,6 @@ vi.mock("@/lib/auth", () => authMocks);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  authMocks.isCognitoConfigured.mockReturnValue(true);
-  authMocks.isLocalDevAuthEnabled.mockReturnValue(false);
-  authMocks.isLocalOtpEnabled.mockReturnValue(false);
   authMocks.startEmailOtpSignIn.mockResolvedValue({ session: "s1", challenge: "EMAIL_OTP" });
 });
 
@@ -77,23 +68,4 @@ describe("LoginPage role dropdown", () => {
       expect(push).toHaveBeenCalledWith("/verify-otp");
     });
   }
-});
-
-describe("LoginPage local development sign-in", () => {
-  it("requires a role and routes local sign-in to the role dashboard", async () => {
-    authMocks.isCognitoConfigured.mockReturnValue(false);
-    authMocks.isLocalDevAuthEnabled.mockReturnValue(true);
-    const user = userEvent.setup();
-    render(<LoginPage />);
-
-    await user.click(screen.getByRole("button", { name: /^Sign in$/i }));
-    expect(await screen.findByText(/Select your role to continue/i)).toBeInTheDocument();
-    expect(replace).not.toHaveBeenCalled();
-
-    await user.selectOptions(screen.getByLabelText(/^Role$/i, { selector: "select" }), "RECRUITER");
-    await user.click(screen.getByRole("button", { name: /^Sign in$/i }));
-
-    expect(authMocks.signInLocalDev).toHaveBeenCalledWith("RECRUITER");
-    expect(replace).toHaveBeenCalledWith("/dashboard/recruiter");
-  });
 });

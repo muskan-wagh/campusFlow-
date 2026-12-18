@@ -18,10 +18,10 @@ import type { CoreServices } from "../services/core-services";
  * production code paths rather than by hand-written fixture items. Existing
  * records are detected and reused, so running the seed twice is safe.
  *
- * Demo identities match the local-dev token/OTP mapping:
- *   tpo@campusflow.local        -> Bearer local-tpo / local:TPO:<email>
- *   student@campusflow.local    -> Bearer local-student / local:STUDENT:<email>
- *   recruiter@campusflow.local  -> Bearer local-recruiter / local:RECRUITER:<email>
+ * Demo accounts use deterministic ids and `*@campusflow.local` emails as data
+ * only. There are no demo tokens: sign-in always goes through Cognito, so
+ * matching Cognito users must exist in the configured User Pool for these
+ * accounts to be usable. This seed writes to DynamoDB when AWS is configured.
  */
 
 export const DEMO_EMAILS = {
@@ -43,7 +43,7 @@ export interface SeedSummary {
   notifications: number;
   auditEvents: number;
   statusDistribution: Record<string, number>;
-  demoAccounts: { role: string; email: string; token: string }[];
+  demoAccounts: { role: string; email: string; cognitoSub: string }[];
 }
 
 interface SeedState {
@@ -69,9 +69,9 @@ const SKILLS = ["TypeScript", "React", "Node.js", "Python", "SQL", "AWS", "Java"
 const TARGET_APPLICATIONS = 1020;
 const EXTRA_STUDENTS = 200;
 
-/** Deterministic user id matching LocalDevJwtVerifier + DynamoDbUserRepository. */
+/** Deterministic demo identity; ids stay stable across seed runs. */
 function demoUser(email: string, role: UserRole, name: string): RequestUser {
-  const sub = `local-${role.toLowerCase()}-${email}`;
+  const sub = `demo-${role.toLowerCase()}-${email}`;
   return {
     userId: createHash("sha256").update(sub).digest("hex").slice(0, 32),
     cognitoSub: sub,
@@ -360,10 +360,11 @@ export async function seedDemoData(services: CoreServices): Promise<SeedSummary>
     notifications: notificationPage.items.length,
     auditEvents: auditPage.items.length,
     statusDistribution,
+    // No bearer tokens: Cognito users must exist for these accounts to sign in.
     demoAccounts: [
-      { role: "TPO", email: DEMO_EMAILS.tpo, token: "local-tpo" },
-      { role: "STUDENT", email: DEMO_EMAILS.student, token: "local-student" },
-      { role: "RECRUITER", email: DEMO_EMAILS.recruiter, token: "local-recruiter" },
+      { role: "TPO", email: DEMO_EMAILS.tpo, cognitoSub: tpo.cognitoSub },
+      { role: "STUDENT", email: DEMO_EMAILS.student, cognitoSub: demoStudent.cognitoSub },
+      { role: "RECRUITER", email: DEMO_EMAILS.recruiter, cognitoSub: demoRecruiter.cognitoSub },
     ],
   };
 }

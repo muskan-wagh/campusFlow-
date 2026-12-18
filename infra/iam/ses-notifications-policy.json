@@ -1,15 +1,3 @@
 {
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "SendCampusFlowNotificationEmail",
-      "Effect": "Allow",
-      "Action": [
-        "ses:SendEmail"
-      ],
-      "Resource": [
-        "arn:aws:ses:ap-southeast-2:245530645972:identity/REPLACE_WITH_VERIFIED_SES_IDENTITY"
-      ]
-    }
-  ]
+  "Note": "Documentation only - this policy is no longer attached manually. The scoped ses:SendEmail permission is declared directly in infra/sam/template.yaml as the SesNotificationsPolicy AWS::IAM::Policy resource (condition HasEmailEnabled), scoped to the SES identity created by that stack, and is attached automatically to the CoreApiFunction execution role at deploy time. Do not attach this file in the AWS Console."
 }

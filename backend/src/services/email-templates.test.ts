@@ -85,7 +85,6 @@ describe("email templates", () => {
     const email = new CapturingEmailService();
     const config = loadConfig({
       STAGE: "test",
-      AUTH_STORE: "memory",
       TABLE_NAME: "test-table",
       DOCUMENTS_BUCKET_NAME: "test-documents",
       EMAIL_ENABLED: "true",

@@ -30,7 +30,7 @@ async function expectAppError(promise: Promise<unknown>, code: string): Promise<
 }
 
 async function provision(core: TestCore, role: UserRole, email: string): Promise<RequestUser> {
-  const identity = await core.verifier.verifyAuthorizationHeader(`Bearer local:${role}:${email}`);
+  const identity = await core.verifier.verifyAuthorizationHeader(`Bearer test:${role}:${email}`);
   return (await new UserService(core.services.users).authenticateAndProvision(identity)).user;
 }
 
