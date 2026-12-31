@@ -1,5 +1,8 @@
 # Security, RBAC & Authorization Baseline (Task 1.2)
 
+> **Updated 2026-12-18:** CampusFlow is now production-AWS-only. Local `local-*` tokens, the on-screen Local OTP and the in-memory backend were removed. The `campusflow-dev` stack now declares DynamoDB, Cognito, S3 and SES (existing resources were imported, preserving data and users). Content below marked *historical* describes the former local/demo build.
+
+
 This document defines **who can do what** in CampusFlow. It is design/baseline only (no auth implementation in Task 1.2).
 
 ## 1) Roles

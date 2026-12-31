@@ -1,5 +1,8 @@
 # API Conventions (Task 1.2 Baseline)
 
+> **Updated 2026-12-18:** CampusFlow is now production-AWS-only. Local `local-*` tokens, the on-screen Local OTP and the in-memory backend were removed. The `campusflow-dev` stack now declares DynamoDB, Cognito, S3 and SES (existing resources were imported, preserving data and users). Content below marked *historical* describes the former local/demo build.
+
+
 These conventions apply to all CampusFlow backend APIs. Task 1.2 defines contracts only; business endpoints are implemented in later tasks.
 
 ## 1) Naming and versioning

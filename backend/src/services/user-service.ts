@@ -2,6 +2,7 @@ import { isUserRole, UserRole, type MeResponse, type UpdateMeRequest, type Valid
 import { badRequest, forbidden, notFound } from "../lib/errors";
 import { requireActiveUser, requireRole, roleFromGroups } from "../auth/rbac";
 import type { AuthenticatedIdentity, RequestAuthContext, RequestUser } from "../auth/context";
+import type { UserEmailResolver } from "../auth/cognito-user-info";
 import type { UserRepository } from "../repositories/user-repository";
 import type { AuditService } from "./audit";
 
@@ -14,6 +15,7 @@ export class UserService {
   constructor(
     private readonly users: UserRepository,
     private readonly audit?: AuditService,
+    private readonly emailResolver?: UserEmailResolver,
   ) {}
 
   async authenticateAndProvision(identity: AuthenticatedIdentity): Promise<RequestAuthContext> {
@@ -21,7 +23,7 @@ export class UserService {
     // no privileged group, the administratively-provisioned DynamoDB role is
     // authoritative. Roles are never taken from client-controlled payloads.
     const groupRole = roleFromGroups(identity.groups);
-    const email = identity.email ?? `${identity.sub}@unknown.local`;
+    const email = await this.resolveEmail(identity);
     const user = await this.users.createUserIfMissing({
       cognitoSub: identity.sub,
       email,
@@ -35,6 +37,29 @@ export class UserService {
     const resolvedUser = user.role === effectiveRole ? user : { ...user, role: effectiveRole };
 
     return { identity, user: resolvedUser };
+  }
+
+  /**
+   * The access token has no email claim. Prefer the verified claim when the
+   * token carries one (ID token / local dev), then the persisted record, and
+   * finally ask Cognito's GetUser with the verified access token. Values sent
+   * by the client are never consulted.
+   */
+  private async resolveEmail(identity: AuthenticatedIdentity): Promise<string> {
+    if (identity.email) return identity.email;
+
+    const existing = await this.users.getByCognitoSub(identity.sub);
+    if (existing) return existing.email;
+
+    if (this.emailResolver) {
+      try {
+        const resolved = await this.emailResolver.resolveEmail(identity);
+        if (resolved) return resolved;
+      } catch {
+        // A Cognito lookup failure must not block authentication.
+      }
+    }
+    return `${identity.sub}@unknown.local`;
   }
 
   async getMe(context: RequestAuthContext): Promise<MeResponse> {

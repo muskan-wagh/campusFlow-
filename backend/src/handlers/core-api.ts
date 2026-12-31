@@ -23,14 +23,12 @@ import type {
 } from "@campusflow/contracts";
 import type { RequestAuthContext } from "../auth/context";
 import type { JwtVerifier } from "../auth/jwt";
-import { createDevAwareVerifier } from "../auth/local-dev";
 import { requireActiveUser } from "../auth/rbac";
 import { AppError, badRequest, forbidden } from "../lib/errors";
 import { jsonResponse, parseJsonBody, withHttpLogging } from "../lib/http";
 import type { ApiGatewayHttpEvent, ApiGatewayHttpResult, RequestContext } from "../lib/http";
 import { asObject } from "../lib/validate";
 import { createCoreServices, type CoreServices } from "../services/core-services";
-import { isDynamoMode } from "../services/runtime";
 import { UserService } from "../services/user-service";
 
 let cachedServices: CoreServices | null = null;
@@ -41,10 +39,7 @@ function services(): CoreServices {
   return cachedServices;
 }
 function verifier(): JwtVerifier {
-  cachedVerifier ??= createDevAwareVerifier({
-    dynamoMode: isDynamoMode(process.env),
-    createCognitoVerifier: () => services().createVerifier(),
-  });
+  cachedVerifier ??= services().createVerifier();
   return cachedVerifier;
 }
 
@@ -105,7 +100,7 @@ function requestBody<T>(event: ApiGatewayHttpEvent): T {
 async function authenticate(event: ApiGatewayHttpEvent): Promise<{ ctx: RequestAuthContext; svc: CoreServices }> {
   const svc = services();
   const identity = await verifier().verifyAuthorizationHeader(getHeader(event, "authorization"));
-  const ctx = await new UserService(svc.users, svc.audit).authenticateAndProvision(identity);
+  const ctx = await new UserService(svc.users, svc.audit, svc.userInfo).authenticateAndProvision(identity);
   requireActiveUser(ctx.user);
   await svc.placement.linkRecruiterUser(ctx.user);
   return { ctx, svc };

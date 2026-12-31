@@ -20,7 +20,7 @@ Existing resources (do not recreate):
 | Email verification | Auto-verified |
 | Self-registration | Enabled (`AllowAdminCreateUserOnly: false`) |
 | MFA | Off |
-| Email sender | `DEVELOPER` — SES identity `muskanwagh1608@gmail.com` (since 2026-12-05) |
+| Email sender | `COGNITO_DEFAULT` (since 2026-12-08; previously `DEVELOPER` via SES) |
 | Deletion protection | Active |
 | Groups | `STUDENT`, `TPO`, `RECRUITER` |
 | Users | **0** |
@@ -39,17 +39,47 @@ rejected. Leave it alone unless a cleanup is approved.
   - `RespondToAuthChallenge` with `ChallengeName: EMAIL_OTP`, `EMAIL_OTP_CODE`
   - `InitiateAuth` with `AuthFlow: REFRESH_TOKEN_AUTH` when the access token is
     close to expiry (web/mobile `getValidAccessToken`)
-- If Cognito reports `UserNotFoundException`, the client calls `SignUp` and
-  retries the OTP challenge (self-registration; the backend maps a user without
-  a role group to `STUDENT`).
+- If Cognito reports `UserNotFoundException`, the client calls `SignUp`
+  (self-registration; the backend maps a user without a role group to
+  `STUDENT`). Self-registered users are `UNCONFIRMED`, so the app then asks for
+  the confirmation code Cognito emailed and calls `ConfirmSignUp`; the
+  confirmation session is exchanged for tokens with `InitiateAuth`
+  (`USER_AUTH` + `Session`), or a fresh `EMAIL_OTP` challenge is requested when
+  no session is returned. An already-existing unconfirmed account gets a new
+  confirmation code via `ResendConfirmationCode`.
+- **New users must be self-registered before an OTP can be sent.** When the app
+  client has `PreventUserExistenceErrors=ENABLED` (the console default, and the
+  setting on `CampusFlow-Web`), `InitiateAuth` with `USER_AUTH` answers an
+  unknown email with a *simulated* EMAIL_OTP challenge that even includes a
+  valid-looking `Session` — no account is created and no email is sent. A
+  session-less check is therefore not enough. The web/mobile clients call
+  `SignUp` first: it creates the account and emails a confirmation code for a
+  new email, and reliably returns `UsernameExistsException` for an existing one
+  (then `InitiateAuth` sends the real sign-in OTP). The "Resend code" button is
+  challenge-aware: it resends a sign-up confirmation code while the account is
+  unconfirmed and requests a fresh EMAIL_OTP challenge once it is confirmed.
 - The backend (`backend/src/auth/jwt.ts`) verifies the token against the pool
   JWKS, pins the issuer, checks `token_use`, allows only the two client ids and
   reads roles exclusively from `cognito:groups`.
 - There is no hosted UI/OAuth redirect, so callback URLs are not required today.
-- Cognito delivers the OTP email through the verified SES identity
-  `muskanwagh1608@gmail.com` (`EmailSendingAccount=DEVELOPER`, `From` and
-  `Reply-To` set to that address). The Cognito email service-linked role was
-  created automatically; verified by 5 SES sends during OTP testing.
+- Cognito delivers OTP email with `EmailSendingAccount=COGNITO_DEFAULT`
+  (changed 2026-12-08). SES was in the sandbox, so a `DEVELOPER` identity could
+  only send to verified recipients and real new users never got a code.
+  Cognito's default sender works for any recipient (about 50 emails/day).
+  Previous config (rollback snapshot:
+  `/tmp/opencode/campusflow-userpool-before-2026-12-08.json`) used
+  `muskanwagh1608@gmail.com` as the SES sender.
+
+## Console permission warnings (harmless for email OTP)
+
+The Cognito console's **Authentication methods** page shows
+"Failed to get AWS End User Messaging SMS account attributes" and
+"Failed to get SNS sandbox status for account" when the signed-in IAM identity
+lacks `sms-voice:DescribeAccountAttributes` and
+`sns:GetSMSSandboxAccountStatus` (both are read-only and included in the
+`AmazonCognitoPowerUser` managed policy). These calls only render SMS settings;
+email OTP sign-in does not use them. Grant those two read actions only if the
+console warnings need to disappear - no SMS configuration is required.
 
 ## Known gaps
 
@@ -58,9 +88,12 @@ rejected. Leave it alone unless a cleanup is approved.
   never submitted back to Cognito.
 - The TPO/RECRUITER groups must be assigned manually in the Cognito console
   (there is no in-app group-management API).
-- SES is still in the sandbox: OTP email reaches only verified recipients
-  (currently `muskanwagh1608@gmail.com`), with a 200/day, 1/second quota.
-  Request SES production access before onboarding real users.
+- OTP email now uses `COGNITO_DEFAULT` so arbitrary new recipients get codes
+  (about 50/day). SES itself remains in the sandbox (`ProductionAccessEnabled=
+  false`) and is only used by the separate, disabled notification path.
+  Verified SES identities (not needed for OTP): `muskanwagh1608@gmail.com`,
+  `noreplayhirestack@gmail.com`. Request SES production access before enabling
+  backend email notifications for real users.
 - Access/id tokens are not revoked on logout (the client only clears local
   tokens); they stay valid until expiry (~1 hour).
 

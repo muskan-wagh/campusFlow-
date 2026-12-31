@@ -9,13 +9,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace }
 
 const authMocks = vi.hoisted(() => ({
   confirmEmailOtp: vi.fn(),
-  confirmLocalOtp: vi.fn(),
-  getLocalPendingAuth: vi.fn(() => null),
+  confirmSignUpAndSignIn: vi.fn(),
   getPendingAuth: vi.fn(),
   isCognitoConfigured: vi.fn(() => true),
-  startEmailOtpSignIn: vi.fn(),
-  startLocalOtpSignIn: vi.fn(),
-  storeLocalPendingAuth: vi.fn(),
+  resendVerificationCode: vi.fn(),
   storePendingAuth: vi.fn(),
   friendlyAuthError: (e: unknown) => (e instanceof Error ? e.message : "error"),
 }));
@@ -62,9 +59,11 @@ for (const role of ["STUDENT", "RECRUITER", "TPO"] as const) {
   });
 }
 
-it("shows an error and does not redirect when the backend rejects the selected role", async () => {
+it("routes to the server role when the selected role does not match the account", async () => {
+  // A self-registered account is STUDENT even if the user picked TPO.
   authMocks.getPendingAuth.mockReturnValue({ email: "person@college.edu", session: "s1", role: "TPO" });
-  apiMocks.validateRole.mockRejectedValue(new Error("Selected role does not match your account role"));
+  apiMocks.getMe.mockResolvedValue({ user: { role: "STUDENT" } });
+  apiMocks.validateRole.mockResolvedValue({ ok: true, role: "STUDENT" });
 
   const user = userEvent.setup();
   render(<VerifyOtpPage />);
@@ -72,7 +71,8 @@ it("shows an error and does not redirect when the backend rejects the selected r
   await user.type(screen.getByLabelText(/One-time code/i), "123456");
   await user.click(screen.getByRole("button", { name: /Verify and continue/i }));
 
-  expect(await screen.findByText(/Selected role does not match/i)).toBeInTheDocument();
+  expect(apiMocks.validateRole).toHaveBeenCalledWith("STUDENT");
+  expect(replace).toHaveBeenCalledWith("/dashboard/student");
   expect(replace).not.toHaveBeenCalledWith("/dashboard/tpo");
 });
 
@@ -80,4 +80,67 @@ it("sends users back to login when no role was selected", async () => {
   authMocks.getPendingAuth.mockReturnValue({ email: "person@college.edu", session: "s1" });
   render(<VerifyOtpPage />);
   expect(replace).toHaveBeenCalledWith("/login");
+});
+
+it("confirms a self-registered account with the sign-up code, then opens its dashboard", async () => {
+  authMocks.getPendingAuth.mockReturnValue({
+    email: "new@college.edu",
+    session: "signup-session",
+    role: "STUDENT",
+    challenge: "CONFIRM_SIGN_UP",
+  });
+  authMocks.confirmSignUpAndSignIn.mockResolvedValue({ next: "signed-in" });
+  apiMocks.validateRole.mockResolvedValue({ ok: true, role: "STUDENT" });
+  apiMocks.getMe.mockResolvedValue({
+    user: { role: "STUDENT", userId: "u-new", email: "new@college.edu", status: "ACTIVE", createdAt: "", updatedAt: "" },
+  });
+
+  const user = userEvent.setup();
+  render(<VerifyOtpPage />);
+
+  expect(screen.getByRole("heading", { name: /Confirm your email/i })).toBeInTheDocument();
+  await user.type(screen.getByLabelText(/Confirmation code/i), "123456");
+  await user.click(screen.getByRole("button", { name: /Confirm email/i }));
+
+  expect(authMocks.confirmSignUpAndSignIn).toHaveBeenCalledWith("new@college.edu", "123456");
+  expect(replace).toHaveBeenCalledWith("/dashboard/student");
+});
+
+it("stays on the page for the sign-in code when confirmation sends a fresh OTP", async () => {
+  authMocks.getPendingAuth.mockReturnValue({
+    email: "new@college.edu",
+    session: "",
+    role: "STUDENT",
+    challenge: "CONFIRM_SIGN_UP",
+  });
+  authMocks.confirmSignUpAndSignIn.mockResolvedValue({ next: "email-otp", session: "otp-session" });
+
+  const user = userEvent.setup();
+  render(<VerifyOtpPage />);
+
+  await user.type(screen.getByLabelText(/Confirmation code/i), "123456");
+  await user.click(screen.getByRole("button", { name: /Confirm email/i }));
+
+  expect(authMocks.storePendingAuth).toHaveBeenCalledWith("new@college.edu", "otp-session", "STUDENT", "EMAIL_OTP");
+  expect(apiMocks.validateRole).not.toHaveBeenCalled();
+  expect(await screen.findByText(/Email verified/i)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /Check your inbox/i })).toBeInTheDocument();
+});
+
+it("resends the right kind of code for the current challenge", async () => {
+  authMocks.getPendingAuth.mockReturnValue({
+    email: "person@college.edu",
+    session: "s1",
+    role: "STUDENT",
+    challenge: "EMAIL_OTP",
+  });
+  authMocks.resendVerificationCode.mockResolvedValue({ challenge: "EMAIL_OTP", session: "s2" });
+
+  const user = userEvent.setup();
+  render(<VerifyOtpPage />);
+  await user.click(screen.getByRole("button", { name: /Resend code/i }));
+
+  expect(authMocks.resendVerificationCode).toHaveBeenCalledWith("person@college.edu", "EMAIL_OTP");
+  expect(authMocks.storePendingAuth).toHaveBeenCalledWith("person@college.edu", "s2", "STUDENT", "EMAIL_OTP");
+  expect(await screen.findByText(/new code is on its way/i)).toBeInTheDocument();
 });

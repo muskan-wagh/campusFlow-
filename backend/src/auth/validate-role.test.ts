@@ -4,15 +4,13 @@ import type { ApiGatewayHttpEvent } from "../lib/http";
 import type { CoreServices } from "../services/core-services";
 import { createTestCore } from "../test-support/core";
 import { _resetCoreApiState, _setCoreApiState, handler as coreLambda } from "../handlers/core-api";
-import { LocalOtpService } from "../services/local-otp";
-import { LocalDevJwtVerifier } from "./local-dev";
-import { requireRole } from "./rbac";
+import { TestJwtVerifier, testToken, testUserSub } from "../test-support/test-jwt";
 import { UserService } from "../services/user-service";
 
 const ROLES = [UserRole.STUDENT, UserRole.TPO, UserRole.RECRUITER] as const;
 
 function tokenFor(role: UserRole, email: string): string {
-  return `local:${role}:${email}`;
+  return testToken(role, email);
 }
 
 async function call(
@@ -92,10 +90,26 @@ describe("POST /v1/auth/validate-role", () => {
     expect(res.status).toBe(400);
   });
 
+  it("never grants the claimed role: a rejected claim leaves the account role unchanged", async () => {
+    const services = await makeCore();
+    const token = tokenFor(UserRole.STUDENT, "student@campusflow.local");
+
+    const rejected = await call(token, "POST", "/v1/auth/validate-role", { role: "TPO" });
+    expect(rejected.status).toBe(403);
+
+    // The client's claim must not mutate the authoritative user record.
+    const user = await services.users.getByCognitoSub(testUserSub(UserRole.STUDENT, "student@campusflow.local"));
+    expect(user?.role).toBe("STUDENT");
+
+    const accepted = await call(token, "POST", "/v1/auth/validate-role", { role: "STUDENT" });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.role).toBe("STUDENT");
+  });
+
   it("rejects an inactive user", async () => {
     const core = await createTestCore();
     _setCoreApiState({ services: core.services, verifier: core.verifier });
-    const verifier = new LocalDevJwtVerifier();
+    const verifier = new TestJwtVerifier();
     const identity = await verifier.verifyAuthorizationHeader(`Bearer ${tokenFor(UserRole.TPO, "tpo@campusflow.local")}`);
     const svc = new UserService(core.services.users);
     const { user } = await svc.authenticateAndProvision(identity);
@@ -104,41 +118,4 @@ describe("POST /v1/auth/validate-role", () => {
     const res = await call(tokenFor(UserRole.TPO, "tpo@campusflow.local"), "POST", "/v1/auth/validate-role", { role: "TPO" });
     expect(res.status).toBe(403);
   });
-});
-
-describe("complete local-OTP sign-in flow for every role", () => {
-  const otp = new LocalOtpService();
-  const verifier = new LocalDevJwtVerifier();
-
-  for (const role of ROLES) {
-    it(`signs in ${role} end-to-end: OTP -> token -> backend role validation -> RBAC`, async () => {
-      const email = `${role.toLowerCase()}@campusflow.local`;
-
-      // 1. Request OTP with a selected role (backend validates it is a known role).
-      const challenge = otp.request(email, role);
-      expect(challenge.role).toBe(role);
-
-      // 2. Verify OTP -> server-issued token carrying the server-side role.
-      const verification = otp.verify(email, challenge.code);
-      expect(verification.role).toBe(role);
-
-      // 3. Authenticate token -> server-resolved user record.
-      const identity = await verifier.verifyAuthorizationHeader(`Bearer ${verification.token}`);
-      const service = new UserService(new (await import("../repositories/user-repository")).InMemoryUserRepository());
-      const ctx = await service.authenticateAndProvision(identity);
-      expect(ctx.user.role).toBe(role);
-      expect(ctx.user.status).toBe("ACTIVE");
-
-      // 4. Backend validation of the selected role.
-      expect(service.validateSelectedRole(ctx, role).role).toBe(role);
-      // Cross-role attempt is rejected server-side.
-      const other = ROLES.find((r) => r !== role)!;
-      expect(() => service.validateSelectedRole(ctx, other)).toThrowError(/does not match/);
-      expect(() => service.validateSelectedRole(ctx, "ADMIN")).toThrowError(/role must be one of/);
-
-      // 5. RBAC: role can only do what its role permits.
-      expect(() => requireRole(ctx.user, [role])).not.toThrow();
-      expect(() => requireRole(ctx.user, [other])).toThrowError(/permission/i);
-    });
-  }
 });

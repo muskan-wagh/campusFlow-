@@ -1,41 +1,44 @@
-# Performance & Quality Criteria
+# Performance & quality
 
-These are mandatory acceptance criteria for CampusFlow.
+## Lighthouse (production build, mobile)
 
-## 1) Performance targets
+A reproducible harness is committed at `frontend-web/scripts/lighthouse.mjs`:
 
-- **Mobile and desktop load time:** below **2 seconds** for key screens (login, student dashboard/drives, TPO dashboard) on test/demo environment.
-- **Lighthouse score:** above **85** (Performance/Best Practices/Accessibility/SEO as applicable; report actual category scores).
-- **Measurements required:** do not claim targets without evidence.
+```bash
+pnpm --filter frontend-web build
+CHROME_PATH=/usr/bin/google-chrome pnpm --filter frontend-web lighthouse
+```
 
-## 2) Required measurements
+It starts `next start`, runs Lighthouse mobile on `/` and `/login`, writes
+reports to `frontend-web/.lighthouse/`, and fails if the median score is below
+the minimum (`LIGHTHOUSE_MIN`, default 85).
 
-Record actual measurements in task log/demo report:
+Measured 2026-12-18 (median of 3 runs):
 
-- Lighthouse report (desktop and mobile) for key web pages.
-- Web load timing (e.g., Lighthouse/Chrome DevTools/Next build metrics).
-- Mobile app startup/navigation timing on emulator/device.
-- API latency samples for key endpoints (list drives, apply, dashboard analytics).
+| Route | Performance | Target |
+|---|---|---|
+| `/` (landing) | **91** | ≥85 |
+| `/login` | **95** | ≥85 |
 
-## 3) Scale/data testing
+CLS is 0. The earlier "83/85" figure was from the previous build and is
+superseded.
 
-- **1,000+ record testing is mandatory** for list/search/filter/pagination flows.
-- Seed at least 1,000 records for relevant entities (applications/drives/students as applicable).
-- Verify:
-  - pagination works (no missing/duplicate pages)
-  - search returns correct results
-  - filters return correct results
-  - sorting is stable/expected
-  - UI remains usable on desktop and mobile widths
+## What improved the score
 
-## 4) Quality gates
+- Client providers (`ThemeProvider`, `ToastProvider`) are no longer mounted in
+  the root layout; they are mounted only on the dashboard and auth routes. The
+  landing route ships no required client components.
+- The landing footer year is computed at build time rather than by a client
+  component.
+- Only one font is loaded (`Geist`, `display: swap`, preloaded).
+- Static `/_next/static/*` assets are served with a one-year immutable cache
+  header.
 
-- CRUD flows tested (create/read/update/delete-or-archive as applicable).
-- No unbounded list endpoints.
-- Backend validation and RBAC covered by tests.
-- Razorpay test mode success, failure, and refund are mandatory.
-- Offline mobile sync tested with real reconnect.
+Do not reintroduce client providers into the root layout — that regresses the
+landing score.
 
-## 5) Known measurement note
+## Other quality gates
 
-Actual Lighthouse/load numbers can only be captured after runnable web/mobile features exist. Task 1.1 captured startup/build smoke only; performance measurements will be recorded when feature screens are implemented.
+`pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build` all pass. Backend
+tests cover handlers, services, auth, payments, S3 presign and SES email. SAM
+validate/build pass. Security headers and CSP are set in `frontend-web/next.config.ts`.

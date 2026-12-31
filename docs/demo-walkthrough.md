@@ -1,5 +1,8 @@
 # CampusFlow Demo Walkthrough
 
+> **Updated 2026-12-18:** CampusFlow is now production-AWS-only. Local `local-*` tokens, the on-screen Local OTP and the in-memory backend were removed. The `campusflow-dev` stack now declares DynamoDB, Cognito, S3 and SES (existing resources were imported, preserving data and users). Content below marked *historical* describes the former local/demo build.
+
+
 This script demonstrates the product end-to-end. Steps marked **[local]** work
 without any AWS credentials; steps marked **[AWS]** require the existing AWS
 resources and credentials; **[payment]** requires Razorpay test keys.
@@ -14,7 +17,7 @@ pnpm --filter frontend-mobile start
 ```
 
 For a local-only demo without Cognito, the backend accepts dev tokens
-(`local-student`, `local-tpo`, `local-recruiter`) and uses an in-memory store.
+(`a real Cognito student token`, `a real Cognito TPO token`, `a real Cognito recruiter token`) and uses an in-memory store.
 The web/mobile apps sign in through Cognito, so use them when the pool is
 configured, or exercise the API with Postman/curl.
 

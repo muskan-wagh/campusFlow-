@@ -201,7 +201,7 @@ describe("PaymentService", () => {
     const actor = await studentActor();
     const { order } = await capturedPayment(actor);
     const other = await core.user(UserRole.STUDENT);
-    // Same local role token resolves to a single user; check TPO list forbidden for students instead.
+    // Same test role token resolves to a single user; check TPO list forbidden for students instead.
     await expect(core.services.payments.listAllPayments(actor, {})).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await core.services.payments.getPayment(actor, order.paymentId)).userId).toBe(actor.userId);
     expect(other.userId).toBe(actor.userId);
@@ -256,7 +256,7 @@ describe("PaymentService", () => {
   });
 
   it("prevents one student from reading or verifying another student's payment", async () => {
-    const identity = await core.verifier.verifyAuthorizationHeader("Bearer local:STUDENT:student2@campusflow.local");
+    const identity = await core.verifier.verifyAuthorizationHeader("Bearer test:STUDENT:student2@campusflow.local");
     const { UserService } = await import("./user-service");
     const otherStudent = (await new UserService(core.services.users).authenticateAndProvision(identity)).user;
     const actor = await studentActor();

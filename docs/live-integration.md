@@ -1,5 +1,8 @@
 # CampusFlow Live Integration & Deployment Runbook
 
+> **Updated 2026-12-18:** CampusFlow is now production-AWS-only. Local `local-*` tokens, the on-screen Local OTP and the in-memory backend were removed. The `campusflow-dev` stack now declares DynamoDB, Cognito, S3 and SES (existing resources were imported, preserving data and users). Content below marked *historical* describes the former local/demo build.
+
+
 Date: 2026-12-05
 AWS account: `245530645972`, caller `arn:aws:iam::245530645972:user/campusflow-developer`
 Regions: everything in `ap-southeast-2` (Sydney). Earlier revisions of this document put DynamoDB/Lambda/API in `ap-south-1`; that is superseded - see the note below.
@@ -36,7 +39,7 @@ pnpm --filter frontend-web dev                # http://localhost:3000
 ```
 
 The backend local server uses in-memory repositories and accepts
-`local-student`, `local-tpo`, `local-recruiter` bearer tokens (it never accepts
+`a real Cognito student token`, `a real Cognito TPO token`, `a real Cognito recruiter token` bearer tokens (it never accepts
 those in deployed AWS mode).
 
 The integration script (`scripts/integration-local.sh`, run against a fresh

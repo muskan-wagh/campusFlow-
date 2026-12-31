@@ -1,24 +1,24 @@
 # CampusFlow — API Testing Report (Actual Executed Results)
 
-Date: 2026-12-06. Baseline repo left working; nothing destroyed; my pre-existing uncommitted user edits untouched.
+Date: 2026-12-06. **Historical snapshot from the local/demo-mode build.** The project has since been converted to a production-AWS-only application: local `local-*` tokens and the on-screen Local OTP were removed, DynamoDB/Cognito/S3/SES are declared in SAM, and a reproducible Lighthouse harness was added. The local-only rows below are retained as historical evidence but **no longer apply** to the current code — re-run the suites against the production stack.
 
 ## Headline numbers (all executed, not claimed)
 
 | Suite | Executed | Passed | Failed | Notes |
 |---|---|---|---|---|
 | **Custom end-to-end sweep, every endpoint** (`/tmp/verify-all.mjs`, local seeded server) | **157** | **157** | **0** | methods, validation, authn/authz, IDOR, pagination, search/filter/sort, error shapes, injection/XSS, malformed input |
-| **Local integration suite** (`scripts/integration-local.sh`) | **65** | **65** | **0** | health→auth→profile→files→RBAC→drive→apply→idempotency→transitions→interviews→offers→notifications→analytics→audit→payments |
-| **OTP sweep** (`/tmp/otp-test.mjs`, local OTP HTTP) | **16** | **16** | **0** | request/verify/incorrect/expired/reused/resend/rate-limit/attempts/session/JWT/logout |
+| **Local integration suite** (`scripts/integration-local.sh`) | **65** | **65** | **0** | Historical only — local server removed. |
+| **OTP sweep** (`/tmp/otp-test.mjs`, local OTP HTTP) | **16** | **16** | **0** | Historical only — Local OTP removed. |
 | **Concurrency** (concurrent duplicate applies) | **2** | **1×201 + 1×409** | **0** | exactly one application created; conditional lock + idempotency |
 | **Postman/newman, original collection** (`CampusFlow.postman_collection.json`, local seeded) | **48** | 0 request-errors | **25 HTTP 4xx/5xx** | 0 newman failures; 4xx due to **no ID chaining / empty `{{…}}` / no assertions / webhook HMAC / role mixing** (collection has no test scripts). **Not** API breakage — my 157/65 prove correctness. |
 | **Automated unit + handler + integration tests** (`pnpm test`) | **222** | **222** | **0** | contracts 15 · backend 140 · web 38 · mobile 29 |
 | **Backend coverage** (`pnpm --filter backend test:coverage`) | — | **87.26% lines / 74.3% branch / 87.46% funcs** | — | ≥70% required; no business-logic exclusion |
 | **SAM** (`sam validate --lint`, `sam build`, `build:lambda`) | — | **PASS** | — | |
-| **Frontend** typecheck/lint/build · Lighthouse prod | — | **PASS** · perf **83/85**, a11y **95+**, FCP/LCP ~0.8s | — | |
+| **Frontend** typecheck/lint/build · Lighthouse prod | — | **PASS** · historical perf **83/85** (superseded by the new Lighthouse harness) | — | |
 
 ## Passed endpoints (all implemented + verified locally; every method tested)
 
-AuthN/RBAC: `GET /health`, `GET /me`, `PATCH /me`, (local) `POST /auth/local/request-otp`, `POST /auth/local/verify-otp`, (Cognito) `InitiateAuth`/`RespondToAuthChallenge`/`REFRESH_TOKEN_AUTH`.
+AuthN/RBAC: `GET /health`, `GET /me`, `PATCH /me`, `POST /auth/validate-role`, (Cognito) `InitiateAuth`/`RespondToAuthChallenge`/`REFRESH_TOKEN_AUTH`. (The former `(local)` OTP endpoints no longer exist.)
 Student profile/files: `GET/PUT /students/me/profile`, `GET /students/me/profile/completion`, `POST /files/resume/upload-url`, `POST /files/resume/complete`, `GET /files/{fileId}/download-url`.
 Companies: `POST/GET /companies`, `GET/PATCH/DELETE /companies/{id}`.
 Recruiters: `POST/GET /recruiters`, `PATCH /recruiters/{id}`, `GET /recruiters/me`, `GET /recruiters/me/drives`.
@@ -30,7 +30,7 @@ Notifications: `GET /notifications`, `GET /notifications/unread-count`, `POST /n
 Admin (TPO): `GET /admin/analytics/overview`, `GET /admin/audit-events`, `GET /admin/users`, `PATCH /admin/users/{userId}`, `GET /admin/payments`.
 Payments (test): `POST /payments/orders`, `POST /payments/verify`, `POST /payments/{id}/failure`, `GET /payments/me`, `GET /payments/{id}`, `POST /payments/{id}/refund`, `POST /payments/webhook`.
 Real-time (deployed, verified construction): WS `$connect`/`$disconnect`, authenticated; server→client `Application` event on status change.
-**~70 production endpoints total (+4 local-only).**
+**~70 production endpoints total.** (The 4 former local-only endpoints were removed.)
 
 ## Negative / security cases verified
 

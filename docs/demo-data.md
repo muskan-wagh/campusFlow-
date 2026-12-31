@@ -1,5 +1,8 @@
 # CampusFlow — Demo Data & Company Presentation
 
+> **Updated 2026-12-18:** CampusFlow is now production-AWS-only. Local `local-*` tokens, the on-screen Local OTP and the in-memory backend were removed. The `campusflow-dev` stack now declares DynamoDB, Cognito, S3 and SES (existing resources were imported, preserving data and users). Content below marked *historical* describes the former local/demo build.
+
+
 CampusFlow ships an **idempotent, realistic demo dataset** for local presentations
 and evaluation. No data is hardcoded in dashboards: every statistic is computed
 from records in the backend store. Demo records are isolated to `*@campusflow.local`
@@ -31,12 +34,12 @@ In local development the backend accepts stateless dev tokens (see
 
 | Role | Email | Local token | Local OTP |
 |---|---|---|---|
-| TPO / Admin | `tpo@campusflow.local` | `Bearer local-tpo` | `local:TPO:tpo@campusflow.local` |
-| Student | `student@campusflow.local` | `Bearer local-student` | `local:STUDENT:student@campusflow.local` |
-| Recruiter | `recruiter@campusflow.local` | `Bearer local-recruiter` | `local:RECRUITER:recruiter@campusflow.local` |
+| TPO / Admin | `tpo@campusflow.local` | `Bearer a real Cognito TPO token` | `local:TPO:tpo@campusflow.local` |
+| Student | `student@campusflow.local` | `Bearer a real Cognito student token` | `local:STUDENT:student@campusflow.local` |
+| Recruiter | `recruiter@campusflow.local` | `Bearer a real Cognito recruiter token` | `local:RECRUITER:recruiter@campusflow.local` |
 
 **Web (local mode, `NEXT_PUBLIC_COGNITO_CLIENT_ID` unset):** open `/login` and
-use the role buttons, or enable `NEXT_PUBLIC_LOCAL_OTP_ENABLED=true` to use the
+use the role buttons, or sign in with a real Cognito email OTP to use the
 **Local OTP (no email)** card — enter any email + role, read the 6-digit code
 shown on screen, verify.
 
@@ -75,12 +78,12 @@ are admin-provisioned (Cognito group `TPO`/`RECRUITER`, or `PATCH /v1/admin/user
 
 ## Suggested 3-minute company walkthrough
 
-1. **TPO** (`local-tpo` → `/dashboard/tpo`): analytics charts, 8 drives, companies,
+1. **TPO** (`a real Cognito TPO token` → `/dashboard/tpo`): analytics charts, 8 drives, companies,
    recruiters, audit log, users; publish a new drive; assign a recruiter.
-2. **Student** (`local-student` → `/dashboard/student`): filtered drive list,
+2. **Student** (`a real Cognito student token` → `/dashboard/student`): filtered drive list,
    apply to an eligible drive (idempotent), track application timeline, view
    interviews + offers, accept an offer, notifications, profile + resume upload.
-3. **Recruiter** (`local-recruiter` → `/dashboard/recruiter`): assigned drives,
+3. **Recruiter** (`a real Cognito recruiter token` → `/dashboard/recruiter`): assigned drives,
    applicants (search/filter/sort/paginate), shortlist, schedule interview,
    update outcome, issue offer; resume download (authorized).
 4. **Real-time**: open a student and a recruiter view; recruiter shortlists →

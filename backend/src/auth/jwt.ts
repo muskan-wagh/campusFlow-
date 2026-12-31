@@ -68,6 +68,8 @@ export class CognitoJwtVerifier implements JwtVerifier {
       clientId,
       groups,
       rawClaims: payload as Record<string, unknown>,
+      // GetUser only accepts access tokens; ID tokens already carry email.
+      accessToken: tokenUse === "access" ? token : undefined,
     };
   }
 }

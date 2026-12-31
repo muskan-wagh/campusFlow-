@@ -2,20 +2,16 @@
   "Parameters": {
     "AppName": "CampusFlow",
     "Stage": "dev",
-    "CorsAllowedOrigins": "http://localhost:3000,http://localhost:3010",
-    "CognitoUserPoolId": "ap-southeast-2_zw9E6Z13B",
-    "CognitoUserPoolClientId": "4b8civ9f1e403i2ntprfq73r5v",
-    "CognitoJwtIssuer": "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_zw9E6Z13B",
-    "TableName": "CampusFlow-dev",
-    "TableArn": "arn:aws:dynamodb:ap-southeast-2:245530645972:table/CampusFlow-dev",
-    "DocumentsBucketName": "campusflow-dev-documents-muskan",
-    "DocumentsBucketRegion": "ap-southeast-2",
-    "CognitoRegion": "ap-southeast-2",
-    "CognitoMobileClientId": "1ojrtiqjd91e4ge4iv6mj8vf8d",
-    "AppBaseUrl": "http://localhost:3000",
-    "EmailEnabled": "false",
-    "SesFromEmail": "",
-    "SesRegion": "ap-southeast-2",
-    "PaymentsEnabled": "false"
+    "CorsAllowedOrigins": "http://localhost:3000,http://localhost:3010,https://campus-flow-beta-azure.vercel.app",
+    "CognitoJwtIssuer": "",
+    "AppBaseUrl": "https://campus-flow-beta-azure.vercel.app",
+    "EmailEnabled": "true",
+    "SesSenderEmail": "muskanwagh1608@gmail.com",
+    "SesFromAddress": "",
+    "CognitoEmailSendingAccount": "COGNITO_DEFAULT",
+    "PaymentsEnabled": "false",
+    "RazorpayKeyId": "",
+    "RazorpayKeySecret": "",
+    "RazorpayWebhookSecret": ""
   }
 }

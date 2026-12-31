@@ -1,10 +1,11 @@
 {
   "CORSRules": [
     {
-      "AllowedHeaders": ["*"],
+      "AllowedHeaders": ["content-type", "authorization", "x-amz-*"],
       "AllowedMethods": ["PUT", "GET", "HEAD"],
       "AllowedOrigins": [
         "http://localhost:3000",
+        "http://localhost:3010",
         "https://campus-flow-beta-azure.vercel.app"
       ],
       "ExposeHeaders": ["ETag"],
@@ -12,5 +13,3 @@
     }
   ]
 }
-
-

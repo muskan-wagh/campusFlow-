@@ -6,9 +6,9 @@ import { seedDemoData } from "./demo-data";
  * CLI entry point:
  *   pnpm --filter backend seed:demo
  *
- * In local mode this populates the in-process store (used by `pnpm dev:backend`).
- * In DynamoDB mode (AUTH_STORE=dynamodb + AWS credentials) it writes to the
- * configured table using the same service APIs as the Lambda handlers.
+ * Writes demo data to the configured DynamoDB table using the same service
+ * APIs as the Lambda handlers (requires AWS credentials and TABLE_NAME).
+ * Cognito users must exist in the User Pool for the demo accounts to sign in.
  */
 async function main(): Promise<void> {
   const services = createCoreServices();

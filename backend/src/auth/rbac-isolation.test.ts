@@ -23,7 +23,7 @@ async function call(
 }
 
 function token(role: UserRole): string {
-  return `local-${role.toLowerCase()}`;
+  return `test-${role.toLowerCase()}`;
 }
 
 async function makeCore() {

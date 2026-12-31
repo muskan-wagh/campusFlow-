@@ -1,112 +1,52 @@
-# Run CampusFlow Locally
+# Running CampusFlow (production AWS, no local backend)
 
-## Prerequisites
+CampusFlow is production-AWS-only. There is no in-memory backend, no `local-*`
+token and no on-screen OTP fallback. The web and mobile apps talk to the deployed
+API and authenticate with real Cognito email OTP.
 
-- Node.js 20+ (tested with Node 22)
-- pnpm 10+
-- Expo Go app / Android emulator for mobile (optional for web-only smoke)
-- AWS SAM CLI + AWS CLI (only needed for Task 1.4+ SAM validate/build/deploy workflows; **not required** for local dev)
+## 1. Configure environment
 
-## Install
+Copy the package `.env.example` files and fill values from the `campusflow-dev`
+stack outputs:
+
+```bash
+cp frontend-web/.env.example frontend-web/.env.local
+cp frontend-mobile/.env.example frontend-mobile/.env
+```
+
+Required values:
+
+- `NEXT_PUBLIC_API_BASE_URL` / `EXPO_PUBLIC_API_BASE_URL` — `HealthApiUrl` with
+  `/health` removed (currently `https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev/v1`).
+- `NEXT_PUBLIC_COGNITO_USER_POOL_ID` / `EXPO_PUBLIC_COGNITO_USER_POOL_ID` — stack output `CognitoUserPoolId`.
+- `NEXT_PUBLIC_COGNITO_CLIENT_ID` — stack output `CognitoWebClientId`.
+- `EXPO_PUBLIC_COGNITO_CLIENT_ID` — stack output `CognitoMobileClientId`.
+- `NEXT_PUBLIC_WS_ENDPOINT` — stack output `WebSocketEndpoint`.
+
+## 2. Start the clients
 
 ```bash
 pnpm install
+pnpm dev:web      # http://localhost:3000
+pnpm dev:mobile   # Expo
 ```
 
-## Run frontend web (Next.js)
+## 3. Sign in
 
-```bash
-pnpm dev:web
-```
+1. Enter your email and select a role on `/login` (or `/signup` for a new user).
+2. Cognito emails a 6-digit OTP using its default sender.
+3. Enter the code on `/verify-otp`; the app stores the Cognito access/ID/refresh
+   tokens and routes to your role dashboard.
 
-Default URL: `http://localhost:3000`
+Incorrect, expired and reused OTPs are rejected by Cognito. No OTP is ever
+displayed in the UI.
 
-## Run frontend mobile (Expo)
+## 4. Backend work (AWS)
 
-```bash
-pnpm dev:mobile
-```
+There is no local HTTP backend. For direct API testing use the deployed API with
+a real Cognito token, or invoke a Lambda with `sam local invoke` against a
+`.env` configured with the stack values. `pnpm seed:demo` writes demo data to
+DynamoDB and needs AWS credentials; Cognito users must exist for those accounts
+to sign in.
 
-Then scan QR with Expo Go or press `a` for Android emulator / `w` for web.
-
-## Run backend local placeholder
-
-```bash
-pnpm dev:backend
-```
-
-Health endpoint: `http://localhost:4000/v1/health`
-
-Expected response (example):
-
-```json
-{
-  "status": "ok",
-  "service": "campusflow-api",
-  "stage": "local",
-  "timestamp": "2026-...",
-  "requestId": "..."
-}
-```
-
-Local backend logs are structured JSON lines and include `requestId`.
-
-## Local OTP fallback (no email)
-
-The real login OTP is sent by AWS Cognito, not by this backend. If Cognito's
-email does not arrive (spam, daily quota, or an unverified sender), use the
-local-only fallback:
-
-1. Set `LOCAL_OTP_ENABLED=true` in `backend/.env` (it is already the default in
-   the example file and is ignored when `AUTH_STORE=dynamodb`).
-2. Set `NEXT_PUBLIC_LOCAL_OTP_ENABLED=true` in `frontend-web/.env.local` and
-   restart `pnpm dev:web`.
-3. Open `http://localhost:3000/login` and use the **Local OTP (no email)** card.
-   The code appears on the next screen and in the backend terminal. It expires
-   after 5 minutes and allows 5 attempts.
-
-This path issues the existing `local:ROLE:email` token and is only mounted by
-the local server (`backend/src/local.ts`). It is never part of the Lambda
-handlers, so it does not work against a deployed API.
-
-## Build / checks
-
-```bash
-pnpm build
-pnpm typecheck
-pnpm lint
-pnpm test
-```
-
-## SAM baseline (Task 1.4 - prepared, no deploy/import)
-
-Template: `infra/sam/template.yaml`
-
-Safe local commands (no AWS deploy/import):
-
-```bash
-pnpm --filter backend build
-sam validate --lint -t infra/sam/template.yaml
-sam build -t infra/sam/template.yaml
-```
-
-> `sam deploy` / CloudFormation import are **blocked until explicit approval**. The DynamoDB table `CampusFlow-dev` already exists and must be imported (Retain/no-replace), not recreated.
-
-## Environment
-
-Copy `.env.example` values into package-specific env files when needed.
-
-- Web: `frontend-web/.env.local`
-- Mobile: `frontend-mobile/.env`
-- Backend: `backend/.env` (local only)
-
-Do not commit real secrets.
-
-## Resume upload (Task 3.2) local notes
-
-- Resume endpoints are available in local backend routes (`/v1/files/resume/upload-url`, `/v1/files/resume/complete`, `/v1/files/{fileId}/download-url`).
-- Real presigned URL generation/HeadObject checks require AWS credentials and the existing manual S3 bucket configuration:
-  - `DOCUMENTS_BUCKET_NAME=campusflow-dev-documents-muskan`
-  - `DOCUMENTS_BUCKET_REGION=ap-southeast-2` (Sydney)
-- DynamoDB, Cognito and S3 are all in `ap-southeast-2` (Sydney); `AWS_REGION` defaults to `ap-southeast-2`.
-- Do not create/modify AWS resources from local dev; bucket/CORS/IAM are manual/infra concerns.
+See `docs/deployment.md`, `docs/postman/MANUAL-TESTING-GUIDE.md`.

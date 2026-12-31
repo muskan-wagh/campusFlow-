@@ -1,15 +1,14 @@
 import type { MeResponse, UpdateMeRequest } from "@campusflow/contracts";
 import { CognitoJwtVerifier, type JwtVerifier } from "../auth/jwt";
-import { createDevAwareVerifier } from "../auth/local-dev";
+import { CognitoUserInfoResolver } from "../auth/cognito-user-info";
 import { requireActiveUser } from "../auth/rbac";
 import { loadConfig } from "../lib/config";
 import { badRequest } from "../lib/errors";
 import { jsonResponse, parseJsonBody, withHttpLogging } from "../lib/http";
 import type { ApiGatewayHttpEvent, ApiGatewayHttpResult, RequestContext } from "../lib/http";
 import { createDynamoDbDocumentClient } from "../db/dynamodb";
-import { DynamoDbUserRepository, type UserRepository } from "../repositories/user-repository";
+import { DynamoDbUserRepository } from "../repositories/user-repository";
 import { UserService } from "../services/user-service";
-import { isDynamoMode, localRuntime } from "../services/runtime";
 
 let cachedService: UserService | null = null;
 let cachedVerifier: JwtVerifier | null = null;
@@ -20,31 +19,20 @@ function getConfig() {
 
 function getVerifier(): JwtVerifier {
   if (cachedVerifier) return cachedVerifier;
-  const config = getConfig();
-  cachedVerifier = createDevAwareVerifier({
-    dynamoMode: isDynamoMode(process.env),
-    createCognitoVerifier: () => new CognitoJwtVerifier(config),
-  });
+  cachedVerifier = new CognitoJwtVerifier(getConfig());
   return cachedVerifier;
 }
 
 function getService(): UserService {
   if (cachedService) return cachedService;
   const config = getConfig();
-  const authStore = (process.env.AUTH_STORE ?? "").toLowerCase();
-  let repo: UserRepository;
-  if (isDynamoMode(process.env)) {
-    const doc = createDynamoDbDocumentClient(config.region);
-    repo = new DynamoDbUserRepository(doc, config.tableName);
-  } else {
-    repo = localRuntime.users;
-  }
-  void authStore;
-  cachedService = new UserService(repo);
+  const doc = createDynamoDbDocumentClient(config.region);
+  const repo = new DynamoDbUserRepository(doc, config.tableName);
+  cachedService = new UserService(repo, undefined, new CognitoUserInfoResolver(config.cognitoRegion));
   return cachedService;
 }
 
-// For tests / local injection.
+// Test-only state injection hooks.
 export function _resetAuthHandlerState() {
   cachedService = null;
   cachedVerifier = null;

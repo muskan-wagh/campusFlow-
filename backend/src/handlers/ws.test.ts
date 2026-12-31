@@ -23,7 +23,7 @@ describe("websocket handler", () => {
   it("stores authenticated connections and removes them on disconnect", async () => {
     const connect = await wsHandler({
       requestContext: { connectionId: "conn-1", routeKey: "$connect" },
-      queryStringParameters: { token: "local-student" },
+      queryStringParameters: { token: "test-student" },
     });
     expect(connect.statusCode).toBe(200);
 
@@ -41,7 +41,7 @@ describe("websocket handler", () => {
   it("accepts bearer authorization headers on connect", async () => {
     const result = await wsHandler({
       requestContext: { connectionId: "conn-2", routeKey: "$connect" },
-      headers: { Authorization: "Bearer local-tpo" },
+      headers: { Authorization: "Bearer test-tpo" },
     });
     expect(result.statusCode).toBe(200);
     const stored = await core.services.store.queryGsi1<{ userId: string }>("WS#CONN#conn-2", "CONN");

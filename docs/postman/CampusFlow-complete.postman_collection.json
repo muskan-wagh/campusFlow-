@@ -1,9 +1,79 @@
 {
   "info": {
     "name": "CampusFlow API — Complete (All Endpoints)",
-    "description": "Auto-generated complete collection for CampusFlow (Option A Campus Placement Tracker SaaS).\nSet `baseUrl` (local: http://localhost:4000/v1 · deployed: https://xhumrbnb55.execute-api.ap-southeast-2.amazonaws.com/dev/v1) and `token` (role token).\nAuth: `Authorization: Bearer <token>`. Roles: STUDENT, TPO, RECRUITER. See docs/postman manual testing guide.",
+    "description": "Auto-generated complete collection for CampusFlow (Option A Campus Placement Tracker SaaS).\nProduction auth only: all protected requests use a real Cognito access token.\nSet `baseUrl` (deployed: https://<api-id>.execute-api.ap-southeast-2.amazonaws.com/dev/v1) and one of `studentToken`/`tpoToken`/`recruiterToken` before running. Roles: STUDENT, TPO, RECRUITER. See docs/postman/MANUAL-TESTING-GUIDE.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/v1"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "description": "Cognito access token (fallback)"
+    },
+    {
+      "key": "studentToken",
+      "value": "",
+      "description": "Cognito access token for a STUDENT user"
+    },
+    {
+      "key": "tpoToken",
+      "value": "",
+      "description": "Cognito access token for a TPO user"
+    },
+    {
+      "key": "recruiterToken",
+      "value": "",
+      "description": "Cognito access token for a RECRUITER user"
+    },
+    {
+      "key": "companyId",
+      "value": ""
+    },
+    {
+      "key": "recruiterId",
+      "value": ""
+    },
+    {
+      "key": "driveId",
+      "value": ""
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "roundId",
+      "value": ""
+    },
+    {
+      "key": "offerId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "fileId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "postman-key-0001"
+    }
+  ],
   "item": [
     {
       "name": "System",
@@ -61,7 +131,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"user\": {\n    \"userId\": \"u1\",\n    \"email\": \"s@x.local\",\n    \"role\": \"STUDENT\",\n    \"status\": \"ACTIVE\"\n  },\n  \"studentProfile\": {\n    \"profileExists\": true,\n    \"completionPercentage\": 86,\n    \"resumeUploaded\": true\n  }\n}",
+              "body": "{\n  \"user\": {\n    \"userId\": \"u1\",\n    \"email\": \"s@example.edu\",\n    \"role\": \"STUDENT\",\n    \"status\": \"ACTIVE\"\n  },\n  \"studentProfile\": {\n    \"profileExists\": true,\n    \"completionPercentage\": 86,\n    \"resumeUploaded\": true\n  }\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -108,81 +178,6 @@
       ]
     },
     {
-      "name": "Auth — Local OTP (local backend only, not deployed)",
-      "item": [
-        {
-          "name": "Request local OTP",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/local/request-otp",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"student@campusflow.local\",\n  \"role\": \"STUDENT\"\n}"
-            }
-          },
-          "response": [
-            {
-              "name": "Sample response",
-              "originalRequest": {
-                "method": "POST",
-                "url": "{{baseUrl}}/auth/local/request-otp"
-              },
-              "code": 200,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"ok\": true,\n  \"email\": \"student@campusflow.local\",\n  \"role\": \"STUDENT\",\n  \"code\": \"123456\",\n  \"expiresAt\": 0,\n  \"delivery\": \"local-console\"\n}",
-              "_postman_previewlanguage": "json"
-            }
-          ]
-        },
-        {
-          "name": "Verify local OTP",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/local/verify-otp",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"student@campusflow.local\",\n  \"code\": \"123456\"\n}"
-            }
-          },
-          "response": [
-            {
-              "name": "Sample response",
-              "originalRequest": {
-                "method": "POST",
-                "url": "{{baseUrl}}/auth/local/verify-otp"
-              },
-              "code": 200,
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "body": "{\n  \"accessToken\": \"local:STUDENT:student@campusflow.local\",\n  \"idToken\": \"local:STUDENT:student@campusflow.local\",\n  \"tokenType\": \"Bearer\",\n  \"expiresIn\": 43200,\n  \"expiresAt\": 0,\n  \"role\": \"STUDENT\",\n  \"localDev\": true\n}",
-              "_postman_previewlanguage": "json"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "name": "Student profile & files",
       "item": [
         {
@@ -211,7 +206,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"userId\": \"u1\",\n  \"fullName\": \"Sam Student\",\n  \"phone\": \"+919999999999\",\n  \"email\": \"s@x.local\",\n  \"department\": \"CSE\",\n  \"graduationYear\": 2026,\n  \"cgpa\": 8.5,\n  \"skills\": [\n    \"TypeScript\"\n  ],\n  \"completionPercentage\": 100\n}",
+              "body": "{\n  \"userId\": \"u1\",\n  \"fullName\": \"Sam Student\",\n  \"phone\": \"+919999999999\",\n  \"email\": \"s@example.edu\",\n  \"department\": \"CSE\",\n  \"graduationYear\": 2026,\n  \"cgpa\": 8.5,\n  \"skills\": [\n    \"TypeScript\"\n  ],\n  \"completionPercentage\": 100\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -438,7 +433,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -509,7 +504,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -548,7 +543,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/companies/{{companyId}}"
@@ -584,7 +579,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/recruiters?limit=20"
@@ -603,7 +598,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"recruiterId\": \"r1\",\n      \"email\": \"recruiter@x.local\",\n      \"fullName\": \"Rita\",\n      \"companyId\": \"c1\",\n      \"active\": true\n    }\n  ]\n}",
+              "body": "{\n  \"items\": [\n    {\n      \"recruiterId\": \"r1\",\n      \"email\": \"recruiter@example.edu\",\n      \"fullName\": \"Rita\",\n      \"companyId\": \"c1\",\n      \"active\": true\n    }\n  ]\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -615,7 +610,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -625,7 +620,7 @@
             "url": "{{baseUrl}}/recruiters",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"recruiter@x.local\",\n  \"fullName\": \"Rita Recruiter\",\n  \"companyId\": \"{{companyId}}\",\n  \"designation\": \"Hiring Manager\"\n}"
+              "raw": "{\n  \"email\": \"recruiter@example.edu\",\n  \"fullName\": \"Rita Recruiter\",\n  \"companyId\": \"{{companyId}}\",\n  \"designation\": \"Hiring Manager\"\n}"
             }
           },
           "response": [
@@ -643,7 +638,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"recruiterId\": \"r1\",\n  \"email\": \"recruiter@x.local\"\n}",
+              "body": "{\n  \"recruiterId\": \"r1\",\n  \"email\": \"recruiter@example.edu\"\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -655,7 +650,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -694,7 +689,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               }
             ],
             "url": "{{baseUrl}}/recruiters/me"
@@ -713,7 +708,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"recruiter\": {\n    \"recruiterId\": \"r1\",\n    \"email\": \"recruiter@x.local\"\n  }\n}",
+              "body": "{\n  \"recruiter\": {\n    \"recruiterId\": \"r1\",\n    \"email\": \"recruiter@example.edu\"\n  }\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -725,7 +720,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               }
             ],
             "url": "{{baseUrl}}/recruiters/me/drives?limit=20"
@@ -792,7 +787,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -863,7 +858,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -902,7 +897,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/drives/{{driveId}}"
@@ -933,7 +928,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -968,7 +963,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1003,7 +998,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1038,7 +1033,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1121,7 +1116,7 @@
               },
               {
                 "key": "Idempotency-Key",
-                "value": "unique-key-0001"
+                "value": "{{idempotencyKey}}"
               },
               {
                 "key": "Content-Type",
@@ -1161,7 +1156,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/drives/{{driveId}}/applications?limit=20&status=APPLIED&minCgpa=7"
@@ -1254,7 +1249,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1293,7 +1288,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1332,7 +1327,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1371,7 +1366,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1410,7 +1405,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1454,7 +1449,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1494,7 +1489,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               }
             ],
             "url": "{{baseUrl}}/applications/{{applicationId}}/interviews"
@@ -1556,7 +1551,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{recruiterToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1600,7 +1595,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1709,11 +1704,7 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/offers/{{offerId}}/status",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"ACCEPTED\"\n}"
-            }
+            "url": "{{baseUrl}}/offers/{{offerId}}/status"
           },
           "response": [
             {
@@ -1741,7 +1732,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1780,7 +1771,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -1992,7 +1983,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/admin/analytics/overview"
@@ -2023,7 +2014,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/admin/audit-events?limit=50"
@@ -2054,7 +2045,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/admin/users?role=STUDENT"
@@ -2073,7 +2064,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"userId\": \"u1\",\n      \"email\": \"s@x.local\",\n      \"role\": \"STUDENT\",\n      \"status\": \"ACTIVE\"\n    }\n  ]\n}",
+              "body": "{\n  \"items\": [\n    {\n      \"userId\": \"u1\",\n      \"email\": \"s@example.edu\",\n      \"role\": \"STUDENT\",\n      \"status\": \"ACTIVE\"\n    }\n  ]\n}",
               "_postman_previewlanguage": "json"
             }
           ]
@@ -2085,7 +2076,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
@@ -2124,7 +2115,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               }
             ],
             "url": "{{baseUrl}}/admin/payments?status=CAPTURED"
@@ -2340,7 +2331,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{studentToken}}"
+                "value": "Bearer {{tpoToken}}"
               },
               {
                 "key": "Content-Type",
